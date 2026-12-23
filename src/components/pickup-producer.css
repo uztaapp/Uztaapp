@@ -1,0 +1,17 @@
+.pickup-producer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pickup-producer .photo {
+  width: 88px;
+  height: 48px;
+  flex: 0 0 88px;
+  border-radius: 12px;
+}
+.pickup-producer {
+  min-width: 0;
+}
+.pickup-producer strong {
+  overflow-wrap: anywhere;
+}

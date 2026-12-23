@@ -1,0 +1,495 @@
+.markets-page {
+  color: #171b15;
+  max-width: 720px;
+  margin: auto;
+}
+.markets-page h1 {
+  font-size: 23px;
+  margin: 4px 0 18px;
+}
+.markets-page h2 {
+  font-size: 20px;
+}
+.market-notice {
+  background: #f3f1ea;
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+.market-views {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+}
+.market-views button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 12px;
+  background: #f3f1ea;
+  font-weight: 650;
+}
+.market-views button[aria-selected="true"] {
+  background: #31552b;
+  color: white;
+}
+.market-filters {
+  padding: 12px 0;
+}
+.market-filters summary {
+  cursor: pointer;
+  min-height: 38px;
+}
+.market-month {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0;
+}
+.market-month button {
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+}
+.market-month input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  max-width: none;
+  font-size: 14px;
+  text-align: center;
+  border: 0;
+  background: transparent;
+  color: #31552b;
+  font-weight: 700;
+}
+.market-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-inline: -14px;
+  padding: 8px 0;
+  border-block: 1px solid #e8e7df;
+}
+.market-calendar > * {
+  text-align: center;
+}
+.market-calendar button {
+  height: 48px;
+  position: relative;
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.market-calendar button.has-market {
+  font-weight: 800;
+  color: #31552b;
+  background: #eaf1e4;
+}
+.market-calendar button[aria-pressed="true"] {
+  outline: 2px solid #31552b;
+  outline-offset: -3px;
+}
+.market-calendar button > span {
+  position: absolute;
+  bottom: 1px;
+  left: 0;
+  right: 0;
+}
+.market-card {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  text-align: start;
+  padding: 16px 12px;
+  margin: 12px 0;
+  background: white;
+  border: 1px solid #e8e7df;
+  border-radius: 14px;
+  min-width: 0;
+}
+.market-card > span {
+  flex: 1;
+  min-width: 0;
+}
+.market-card strong,
+.market-card small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.market-card small {
+  color: #60675c;
+  margin: 4px 0;
+  line-height: 1.4;
+}
+.market-map {
+  height: 420px;
+  position: relative;
+  isolation: isolate;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.market-detail > p {
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.market-detail h3 {
+  margin-top: 24px;
+}
+.market-rule {
+  padding: 12px;
+  border: 1px solid #dfdfd4;
+  border-radius: 12px;
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+.market-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.market-weekdays label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+}
+.market-weekdays input {
+  width: auto;
+}
+.market-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.market-inline > * {
+  flex: 1;
+  min-width: 110px;
+}
+.market-manager {
+  padding-bottom: 20px;
+}
+.market-manager h2 {
+  margin: 10px 0;
+}
+.market-manager form {
+  margin-bottom: 24px;
+}
+.market-manager button {
+  min-height: 44px;
+}
+.market-manager details {
+  margin: 12px 0;
+}
+.market-manager summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.market-manager .uzta-form {
+  margin-top: 12px;
+}
+.market-manager input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+}
+.market-discover {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  margin: 12px 0;
+  background: #eaf1e4;
+  border-radius: 12px;
+  color: #31552b;
+  font-weight: 650;
+}
+.market-discover span {
+  flex: 1;
+}
+.market-pickup select {
+  width: 100%;
+}
+.uzta-map-pin.uzta-market-pin {
+  background: #31552b;
+  color: #fff;
+}
+.market-card .market-sellers-banner {
+  width: fit-content;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #31552b;
+  color: #fff;
+  font-weight: 700;
+}
+.market-listing:has(.market-seller-list) {
+  margin: 12px 0;
+  border: 1px solid #e8e7df;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+}
+.market-listing:has(.market-seller-list) .market-card {
+  margin: 0;
+  border: 0;
+}
+.market-seller-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 12px;
+  background: #31552b;
+  color: #fff;
+}
+.market-seller-list li + li {
+  border-top: 1px solid #ffffff40;
+}
+.market-seller-list a {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.market-attendance-page .market-search {
+  display: grid;
+  gap: 6px;
+}
+.market-attendance-page .market-search input {
+  width: 100%;
+  min-height: 44px;
+}
+.market-attendance-dates {
+  display: grid;
+  gap: 8px;
+}
+.market-attendance-dates .market-attendance-date {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid #e5e2d8;
+  border-radius: 10px;
+}
+.market-attendance-date:has(input:checked) {
+  background: #edf4ea;
+  border-color: #8ba583;
+}
+.market-attendance-date input {
+  flex-shrink: 0;
+  accent-color: #31552b;
+}
+.market-attendance-date small {
+  display: block;
+}
+.market-calendar button.has-uzta-sellers {
+  background: #31552b;
+  color: #fff;
+}
+.market-calendar button.has-uzta-sellers[aria-pressed="true"] {
+  outline: 2px solid #31552b;
+  outline-offset: 2px;
+}
+.market-attendance-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.market-attendance-row > label {
+  flex: 1;
+}
+
+.market-other {
+  margin: 12px 0;
+}
+
+/* Public market cards, controls and pickup note. */
+.market-public .market-heading {
+  margin: 8px 0 18px;
+}
+.market-public .market-heading h1 {
+  margin: 0 0 4px;
+  font-family: var(--redesign-serif, Georgia, serif);
+  font-size: clamp(1.9rem, 6vw, 2.5rem);
+}
+.market-public .market-heading p,
+.market-public .market-card-time {
+  color: #545e52;
+  font-size: 0.875rem;
+}
+.market-public .market-views {
+  gap: 6px;
+}
+.market-public .market-views button {
+  background: transparent;
+  border: 1px solid var(--redesign-border, #e4dacb);
+  border-radius: 999px;
+}
+.market-public .market-views button[aria-selected="true"] {
+  background: var(--redesign-forest, #1e3b2a);
+  border-color: var(--redesign-forest, #1e3b2a);
+  color: white;
+}
+.market-scope {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 16px;
+  background: #f3eee3;
+  border-radius: 14px;
+}
+.market-scope button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 10px;
+  font-weight: 700;
+  padding: 6px 8px;
+  color: #374a3c;
+}
+.market-scope button[aria-pressed="true"] {
+  background: white;
+  color: var(--redesign-forest, #1e3b2a);
+  box-shadow: 0 2px 5px #28201718;
+}
+.market-public .market-card {
+  border-color: var(--redesign-border, #e4dacb);
+}
+.market-public .market-card > .market-producer-count {
+  flex: 0 1 auto;
+  align-self: start;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #e5ede3;
+  color: var(--redesign-forest, #1e3b2a);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+.market-public .market-listing:has(.market-seller-list) {
+  border-color: #c5d7c4;
+  border-radius: 16px;
+  box-shadow: 0 8px 20px -15px #1e3b2a88;
+}
+.market-public .market-seller-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 0 12px 10px;
+  background: white;
+  color: var(--redesign-forest, #1e3b2a);
+}
+.market-public .market-seller-list li + li {
+  border: 0;
+}
+.market-public .market-seller-list a {
+  justify-content: start;
+}
+.market-seller-avatar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  background: var(--redesign-forest, #1e3b2a);
+  color: white;
+  border-radius: 50%;
+  font-size: 0.7rem;
+}
+.market-public .market-other > button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: #f6f0e6;
+  border: 1px dashed var(--redesign-border, #e4dacb);
+  border-radius: 14px;
+  text-align: start;
+  text-decoration: none;
+}
+.market-public .market-other > button small {
+  display: block;
+  font-weight: 400;
+  color: #545e52;
+}
+.market-public .market-other > button[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+.market-pickup-note {
+  margin-top: 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--redesign-border, #e4dacb);
+  border-inline-start: 3px solid #a95233;
+  border-radius: 0 12px 12px 0;
+  color: #495349;
+  font-size: 0.875rem;
+}
+.market-seller-preview {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 10px;
+  font-size: 0.82rem;
+  color: #495349;
+}
+.market-seller-preview .market-seller-avatar + .market-seller-avatar {
+  margin-inline-start: -12px;
+  outline: 2px solid white;
+}
+.market-seller-preview .market-seller-avatar:nth-child(2) {
+  background: #754c34;
+}
+.market-seller-preview .market-seller-avatar:nth-child(3) {
+  background: #506448;
+}
+.market-seller-details {
+  margin: 0 12px 12px;
+}
+.market-seller-details summary {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--redesign-forest, #1e3b2a);
+  color: white;
+  font-weight: 750;
+  cursor: pointer;
+  list-style: none;
+}
+.market-seller-details summary::-webkit-details-marker {
+  display: none;
+}
+.market-public .market-seller-details .market-seller-list {
+  padding: 8px 0 0;
+}
+.market-date-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 12px;
+}
+.market-date-chips button {
+  min-height: 44px;
+  padding: 5px 13px;
+  border: 1px solid var(--redesign-border);
+  border-radius: 999px;
+  color: var(--redesign-forest);
+  background: #fffdf9;
+  font-weight: 700;
+}
+.market-date-chips button[aria-pressed="true"] {
+  color: white;
+  border-color: var(--redesign-forest);
+  background: var(--redesign-forest);
+}

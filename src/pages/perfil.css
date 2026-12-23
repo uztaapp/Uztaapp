@@ -1,0 +1,271 @@
+/* Main profile only; access, profile editor and producer-management layouts stay intact. */
+.app:has(.uzta-profile) {
+  background: #faf9f5;
+  color: #171b15;
+  padding-inline: 20px;
+}
+.app:has(.uzta-profile) main {
+  padding-top: max(22px, env(safe-area-inset-top));
+}
+.uzta-profile .page-title {
+  min-height: 44px;
+  margin-bottom: 15px;
+}
+.uzta-profile .page-title h1 {
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.6px;
+}
+.uzta-profile .profile-card {
+  padding: 16px 14px 0;
+  background: #fff;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.uzta-profile .profile-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 0 12px;
+}
+.uzta-profile .profile-person > .avatar {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.uzta-profile .profile-person > div:not(.photo) {
+  min-width: 0;
+}
+.uzta-profile .profile-person h2 {
+  font-size: 18px;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.35px;
+  overflow-wrap: anywhere;
+}
+.uzta-profile .profile-person p {
+  font-size: 12px;
+  color: #53594e;
+  margin: 3px 0 4px;
+  overflow-wrap: anywhere;
+}
+.uzta-profile .profile-person button {
+  font-size: 12px;
+  color: #31552b;
+  padding: 2px 0;
+}
+.uzta-profile .profile-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  gap: 11px;
+  color: #171b15;
+}
+.uzta-profile .profile-row > svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  stroke-width: 1.5;
+}
+.uzta-profile .profile-row > span {
+  flex: 1;
+  min-width: 0;
+}
+.uzta-profile .profile-row > svg:last-child {
+  width: 15px;
+  height: 15px;
+  margin-left: auto;
+}
+.uzta-profile .profile-card .profile-row {
+  min-height: 60px;
+  padding: 12px 0;
+  border-top: 1px solid #ecebe5;
+  border-bottom: 0;
+  font-size: 13px;
+}
+.uzta-profile .profile-row small {
+  display: block;
+  font-size: 11px;
+  color: #777c70;
+  margin-bottom: 3px;
+}
+.uzta-profile .producer-heading {
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.45px;
+  margin: 20px 0 11px;
+  color: #171b15;
+}
+.uzta-profile .producer-menu {
+  display: grid;
+  gap: 5px;
+}
+.uzta-profile .producer-menu .profile-row {
+  min-height: 43px;
+  padding: 10px 12px;
+  font-size: 13px;
+  background: #eaf1e4;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.uzta-profile .producer-menu .profile-row > svg {
+  color: #31552b;
+}
+.uzta-profile .profile-mode-switch {
+  display: block;
+  padding: 10px 2px;
+  margin-top: 4px;
+  color: #31552b;
+  font-size: 11px;
+  text-align: left;
+  text-decoration: underline;
+}
+.uzta-profile .profile-bottom {
+  background: #fff;
+  border: 0;
+  border-radius: 11px;
+  padding: 0 12px;
+  margin-top: 12px;
+}
+.uzta-profile .profile-bottom .profile-row {
+  min-height: 44px;
+  padding: 12px 0;
+  font-size: 13px;
+  border-bottom: 1px solid #ecebe5;
+}
+.uzta-profile .profile-bottom .profile-row:last-child {
+  border-bottom: 0;
+}
+@media (max-width: 350px) {
+  .app:has(.uzta-profile) {
+    --header-content-inset: 16px;
+    padding-inline: 16px;
+  }
+  .uzta-profile .profile-person {
+    gap: 9px;
+  }
+  .uzta-profile .profile-person h2 {
+    font-size: 16px;
+  }
+}
+
+/* Personal account, separate from management and the favourites view. */
+.uzta-profile.profile-account {
+  max-width: 480px;
+  margin-inline: auto;
+}
+.uzta-profile.profile-account .page-title {
+  min-height: 0;
+  margin-bottom: 18px;
+}
+.uzta-profile.profile-account .page-title h1 {
+  font-family: var(--redesign-serif, Georgia, serif);
+  font-size: clamp(1.75rem, 6vw, 2.25rem);
+  font-weight: 600;
+}
+.uzta-profile.profile-account .profile-person {
+  padding: 0;
+  margin-bottom: 20px;
+}
+.profile-initials {
+  display: grid;
+  place-items: center;
+  flex: 0 0 60px;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  color: #fff;
+  background: #506448;
+  font-weight: 750;
+  font-size: 1.2rem;
+}
+.profile-next-order,
+.profile-shortcuts {
+  border: 1px solid var(--redesign-border, #e4dacb);
+  border-radius: 16px;
+  background: #fff;
+}
+.profile-next-order {
+  padding: 14px;
+  margin-bottom: 16px;
+}
+.profile-next-order-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.profile-next-order-header h2 {
+  color: #545e52;
+  font-size: 0.76rem;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.profile-next-order-status {
+  padding: 5px 9px;
+  border-radius: 999px;
+  color: #8c422a;
+  background: #f5e6dc;
+  font-size: 0.76rem;
+  font-weight: 750;
+}
+.profile-next-order-date {
+  font-weight: 750;
+}
+.profile-next-order-meta {
+  color: #545e52;
+  font-size: 0.85rem;
+}
+.profile-next-order-link {
+  display: grid;
+  min-height: 44px;
+  place-items: center;
+  margin-top: 12px;
+  padding: 6px 12px;
+  border: 1px solid var(--redesign-border, #e4dacb);
+  border-radius: 12px;
+  color: var(--redesign-forest, #1e3b2a);
+  font-weight: 750;
+}
+.uzta-profile .profile-shortcuts .profile-row {
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 0;
+  font-weight: 650;
+}
+.profile-shortcuts > * + * {
+  border-top: 1px solid var(--redesign-border, #e4dacb);
+}
+.uzta-profile .profile-shortcuts > .profile-row + .profile-row {
+  border-top: 1px solid var(--redesign-border, #e4dacb);
+}
+.uzta-profile .profile-shortcuts .profile-row > svg:first-child {
+  box-sizing: content-box;
+  width: 18px;
+  height: 18px;
+  padding: 7px;
+  border-radius: 9px;
+  color: var(--redesign-forest, #1e3b2a);
+  background: #f3eee3;
+}
+.uzta-profile .profile-shortcuts .profile-row > .profile-count {
+  flex: 0 0 auto;
+  color: #545e52;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+.uzta-profile .profile-logout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: 12px auto 0;
+  color: var(--redesign-forest, #1e3b2a);
+}

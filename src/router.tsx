@@ -1,0 +1,311 @@
+import { useOffline } from "./lib/connection";
+import { usePageMeta } from "./lib/page-meta";
+import { Mercados } from "./pages/mercados";
+import {
+  NavigationOrigin,
+  useNavigationOrigin,
+  type NavigationSection,
+} from "./components/navigation-origin";
+import {
+  ArrowRight,
+  House,
+  Search,
+  ShoppingBag,
+  UserRound,
+} from "lucide-react";
+import { Privacidad } from "./pages/privacidad";
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  Link,
+  useRouterState,
+  useLinkProps,
+  useNavigate,
+} from "@tanstack/react-router";
+import { DemoProvider, ModeBanner, useDemo } from "./design";
+import { useState } from "react";
+import { Explorar } from "./pages/explorar";
+import {
+  CloudLoadFeedback,
+  LoadingAnnouncement,
+} from "./components/route-loading";
+import { HeaderFrame, HeaderLayout } from "./components/app-header";
+import { Inicio } from "./pages/inicio";
+import { Productor } from "./pages/productor";
+import { Cesta } from "./pages/cesta";
+import { Pedidos } from "./pages/pedidos";
+import { Perfil } from "./pages/perfil";
+import { AppRecovery, RootRecovery } from "./components/app-recovery";
+import { t, useLanguage } from "./lib/language";
+import { WelcomeGuide } from "./components/welcome-guide";
+const destinations = [
+  ["/", "Inicio", House],
+  ["/explorar", "Productores", Search],
+  ["/cesta", "Cesta", ShoppingBag],
+  ["/perfil", "Perfil", UserRound],
+] as const;
+export function Shell() {
+  useLanguage();
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  return (
+    <DemoProvider>
+      <ModeBanner />
+      <div className="app">
+        <a className="skip" href="#contenido">
+          {t("Saltar al contenido")}
+        </a>
+        <NavigationOrigin>
+          <HeaderLayout>
+            <main id="contenido">
+              <RouteContent pathname={pathname} />
+            </main>
+            <BottomNavigation />
+          </HeaderLayout>
+        </NavigationOrigin>
+      </div>
+      <WelcomeGuide />
+    </DemoProvider>
+  );
+}
+const loadingLabels: Record<string, string> = {
+  "/": "Cargando productos…",
+  "/explorar": "Cargando productores…",
+  "/cesta": "Cargando tu cesta…",
+  "/pedidos": "Comprobando sesión…",
+  "/perfil": "Comprobando sesión…",
+  "/productor": "Cargando productor…",
+};
+
+function RouteContent({ pathname }: { pathname: string }) {
+  const { loadingData, usingCachedCatalogue } = useDemo();
+  const offline = useOffline();
+  const profileSection = useRouterState({
+    select: (state) =>
+      (state.location.search as { apartado?: string }).apartado,
+  });
+  const inlineCatalogue =
+    ["/", "/explorar", "/cesta"].includes(pathname) ||
+    (pathname === "/perfil" && profileSection === "favoritos");
+  const [sectionMessage, setSectionMessage] = useState("");
+  const label = sectionMessage || (loadingData ? loadingLabels[pathname] : "");
+  return (
+    <LoadingAnnouncement.Provider value={setSectionMessage}>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {label ? t(label) : ""}
+      </div>
+      {pathname === "/" && loadingData && (
+        <p className="catalogue-loading-pill" aria-hidden="true">
+          {t(loadingLabels["/"])}
+        </p>
+      )}
+      {(offline || usingCachedCatalogue) && (
+        <p className="offline-banner" role="status">
+          {t(
+            offline
+              ? usingCachedCatalogue
+                ? "Sin conexión · Mostramos el último catálogo guardado."
+                : "Sin conexión."
+              : "Mostramos el último catálogo guardado.",
+          )}
+        </p>
+      )}
+      {!inlineCatalogue && <CloudLoadFeedback />}
+      <AppRecovery
+        key={pathname}
+        header={pathname === "/" ? <HeaderFrame commonActions /> : undefined}
+      >
+        <Outlet />
+      </AppRecovery>
+    </LoadingAnnouncement.Provider>
+  );
+}
+
+function NavigationItem({
+  to,
+  label,
+  children,
+}: {
+  to: NavigationSection;
+  label: string;
+  children: React.ReactNode;
+}) {
+  const section = useNavigationOrigin();
+  const props = useLinkProps({ to });
+  const active = section === to || (section === "/mercados" && to === "/");
+  return (
+    <a
+      {...props}
+      aria-label={t(label)}
+      className={active ? "active" : undefined}
+      aria-current={
+        active ? (section === "/mercados" ? "location" : "page") : undefined
+      }
+      data-status={active ? "active" : undefined}
+    >
+      {children}
+    </a>
+  );
+}
+function BottomNavigation() {
+  useLanguage();
+  const { data } = useDemo();
+  const count = Object.values(data.quantities).filter((q) => q > 0).length;
+  return (
+    <nav className="bottom-navigation" aria-label={t("Navegación principal")}>
+      {destinations.map(([to, name, Icon]) => (
+        <NavigationItem key={to} to={to} label={name}>
+          <span className="nav-icon">
+            <Icon size={22} aria-hidden="true" />
+            {to === "/cesta" && count > 0 ? (
+              <span className="nav-count">{count}</span>
+            ) : null}
+          </span>
+          <span>{t(name)}</span>
+        </NavigationItem>
+      ))}
+    </nav>
+  );
+}
+function NotFound() {
+  useLanguage();
+  const title = t("Página no encontrada");
+  usePageMeta({ title, noindex: true });
+  const navigate = useNavigate();
+  return (
+    <section className="not-found">
+      <div className="empty-illustration" aria-hidden="true">
+        <ShoppingBag size={42} strokeWidth={1.35} />
+      </div>
+      <h1>{title}</h1>
+      <p>{t("Comprueba el enlace o busca algo en el catálogo.")}</p>
+      <form
+        className="not-found-search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const q = String(
+            new FormData(event.currentTarget).get("q") ?? "",
+          ).trim();
+          void navigate({ to: "/explorar", search: { q: q || undefined } });
+        }}
+      >
+        <label className="sr-only" htmlFor="missing-page-search">
+          {t("Buscar productos, productores o localidades")}
+        </label>
+        <input
+          id="missing-page-search"
+          type="search"
+          name="q"
+          maxLength={100}
+          placeholder={t("Buscar productos, productores o localidades")}
+        />
+        <button type="submit" aria-label={t("Buscar")}>
+          <Search size={20} aria-hidden="true" />
+        </button>
+      </form>
+      <h2>{t("Quizá buscabas")}</h2>
+      <ul>
+        <li>
+          <Link to="/explorar">
+            {t("Productores")}
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </li>
+        <li>
+          <Link to="/mercados">
+            {t("Mercados de esta semana")}
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </li>
+      </ul>
+      <Link className="primary" to="/">
+        {t("Volver al inicio")}
+      </Link>
+    </section>
+  );
+}
+const root = createRootRoute({
+  errorComponent: RootRecovery,
+  component: Shell,
+  notFoundComponent: NotFound,
+});
+const home = createRoute({
+  getParentRoute: () => root,
+  path: "/",
+  component: Inicio,
+});
+const explore = createRoute({
+  getParentRoute: () => root,
+  path: "/explorar",
+  validateSearch: (s: Record<string, unknown>): { q?: string } => ({
+    q: typeof s.q === "string" ? s.q.slice(0, 100) : undefined,
+  }),
+  component: Explorar,
+});
+const producer = createRoute({
+  getParentRoute: () => root,
+  path: "/productor",
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { tienda?: string; producto?: string } => ({
+    tienda: typeof s.tienda === "string" ? s.tienda : undefined,
+    producto: typeof s.producto === "string" ? s.producto : undefined,
+  }),
+  component: Productor,
+});
+const basket = createRoute({
+  getParentRoute: () => root,
+  path: "/cesta",
+  component: Cesta,
+});
+const orders = createRoute({
+  getParentRoute: () => root,
+  path: "/pedidos",
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { pedido?: string; vista?: string } => ({
+    pedido: typeof s.pedido === "string" ? s.pedido : undefined,
+    vista: typeof s.vista === "string" ? s.vista : undefined,
+  }),
+  component: Pedidos,
+});
+const profile = createRoute({
+  getParentRoute: () => root,
+  path: "/perfil",
+  validateSearch: (s: Record<string, unknown>): { apartado?: string } => ({
+    apartado: typeof s.apartado === "string" ? s.apartado : undefined,
+  }),
+  component: Perfil,
+});
+const markets = createRoute({
+  getParentRoute: () => root,
+  path: "/mercados",
+  validateSearch: (s: Record<string, unknown>): { mercado?: string } => ({
+    mercado: typeof s.mercado === "string" ? s.mercado : undefined,
+  }),
+  component: Mercados,
+});
+const privacy = createRoute({
+  getParentRoute: () => root,
+  path: "/privacidad",
+  component: Privacidad,
+});
+export const routeTree = root.addChildren([
+  privacy,
+  markets,
+  home,
+  explore,
+  producer,
+  basket,
+  orders,
+  profile,
+]);
+export const router = createRouter({ routeTree });
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}

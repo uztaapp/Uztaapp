@@ -1,0 +1,531 @@
+.opening-hours-form.uzta-form {
+  width: 100%;
+  max-width: 720px;
+  margin-block: 16px 24px;
+  padding: 22px;
+  border: 1px solid #e4dacb;
+  border-radius: 20px;
+  background: #fffdf9;
+  color: #233b2b;
+}
+.opening-hours-form.uzta-form > fieldset {
+  gap: 14px;
+}
+.opening-hours-form legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  margin-bottom: 10px;
+  font:
+    bold 25px/1.2 Georgia,
+    serif;
+  letter-spacing: -0.025em;
+}
+.opening-hours-heading-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 12px;
+  background: #f4eadd;
+  color: #ae542b;
+}
+.opening-hours-intro {
+  margin: 0;
+  color: #77806f;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.opening-hours-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 4px;
+}
+.opening-hours-presets > button {
+  min-height: 40px;
+  padding: 8px 13px;
+  border: 1px solid #dedfce;
+  border-radius: 99px;
+  background: #f6f4eb;
+  color: #4b6544;
+  font:
+    650 12px/1.3 Figtree,
+    sans-serif;
+}
+.opening-hours-presets > button:hover {
+  background: #eaf0e2;
+  border-color: #b9c7ac;
+}
+.opening-hours-days {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  border-block: 1px solid #e8e3d7;
+}
+.opening-hours-form.uzta-form .opening-hours-days > label {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 42px;
+  align-items: center;
+  gap: 12px;
+  min-height: 53px;
+  margin: 0;
+  padding: 10px 2px;
+  border-bottom: 1px solid #eeeadf;
+  cursor: pointer;
+}
+.opening-hours-form.uzta-form .opening-hours-days > label:last-child {
+  border-bottom: 0;
+}
+.opening-hours-day-name {
+  font-size: 14px;
+  font-weight: 650;
+}
+.opening-hours-day-status {
+  color: #8b9182;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.is-open .opening-hours-day-status {
+  color: #4b7040;
+  font-weight: 650;
+}
+.opening-hours-form.uzta-form .opening-hours-days input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.opening-hours-switch {
+  display: flex;
+  align-items: center;
+  width: 42px;
+  height: 25px;
+  padding: 3px;
+  border-radius: 99px;
+  background: #dedfd3;
+  transition: background 0.15s;
+}
+.opening-hours-switch > span {
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #fffdf9;
+  box-shadow: 0 1px 3px #1e3b2a1f;
+  transform: translateX(0);
+  transition: transform 0.15s;
+}
+.opening-hours-days input:checked + .opening-hours-switch {
+  background: #315b3b;
+}
+.opening-hours-days input:checked + .opening-hours-switch > span {
+  transform: translateX(17px);
+}
+.opening-hours-days input:focus-visible + .opening-hours-switch {
+  outline: 3px solid #ae542b;
+  outline-offset: 3px;
+}
+.opening-hours-days input:disabled {
+  cursor: default;
+}
+.opening-hours-days input:disabled + .opening-hours-switch {
+  opacity: 0.55;
+}
+.opening-hours-time-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+  color: #68795e;
+  font-size: 12px;
+  font-weight: 700;
+}
+.opening-hours-form.uzta-form .opening-hours-clock {
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+}
+.opening-hours-form.uzta-form .opening-hours-clock label {
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 650;
+  color: #78816f;
+}
+.opening-hours-form.uzta-form .opening-hours-clock input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 13px;
+  border: 1px solid #dedfce;
+  border-radius: 12px;
+  background: #f8f6ee;
+  color: #26462d;
+  font:
+    650 18px/1.3 Figtree,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.opening-hours-form.uzta-form .opening-hours-clock input:focus-visible {
+  outline: 2px solid #ae542b;
+  outline-offset: 3px;
+}
+.opening-hours-pickup-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #eaf0e3;
+  color: #4e7043;
+}
+.opening-hours-pickup-note > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.opening-hours-pickup-note p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.opening-hours-explanation {
+  margin-top: -5px;
+  color: #7c8373;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.opening-hours-explanation summary {
+  min-height: 32px;
+  cursor: pointer;
+}
+.opening-hours-explanation p {
+  margin: 0 0 4px;
+}
+.opening-hours-form > fieldset > .subtle {
+  margin: -2px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #89907f;
+}
+.opening-hours-form.uzta-form .primary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  width: 100%;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 13px;
+  background: #1e3b2a;
+  color: white;
+  font-size: 13px;
+  font-weight: 750;
+}
+.opening-hours-form button:focus-visible {
+  outline: 3px solid #ae542b;
+  outline-offset: 3px;
+}
+.opening-hours-form button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.opening-hours-form > [role="status"] {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #edf2e6;
+  font-size: 12px;
+  color: #42683a;
+}
+.opening-hours-form [role="alert"] {
+  margin: 0;
+  font-size: 12px;
+  color: #a44429;
+}
+.opening-hours-summary {
+  margin-bottom: 20px;
+  padding: 18px;
+  border: 1px solid #e4dacb;
+  border-radius: 16px;
+  background: #fffdf9;
+}
+.opening-hours-summary h2 {
+  margin: 0 0 10px;
+}
+.opening-hours-summary dl {
+  margin: 0;
+}
+.opening-hours-summary dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 9px;
+  border-bottom: 1px solid #eeeadf;
+  font-size: 13px;
+}
+.opening-hours-summary dl > div:last-child {
+  border-bottom: 0;
+}
+.opening-hours-summary dd {
+  margin: 0;
+  color: #4e7043;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .opening-hours-form.uzta-form {
+    padding: 16px;
+    border-radius: 17px;
+  }
+  .opening-hours-form legend {
+    font-size: 22px;
+    gap: 8px;
+  }
+  .opening-hours-form.uzta-form .opening-hours-days > label {
+    gap: 8px;
+  }
+  .opening-hours-day-name {
+    font-size: 13px;
+  }
+  .opening-hours-day-status {
+    font-size: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opening-hours-switch,
+  .opening-hours-switch > span {
+    transition: none;
+  }
+}
+.weekly-hours-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.opening-hours-apply {
+  align-self: flex-start;
+  min-height: 38px;
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 11px;
+  background: #eaf0e3;
+  color: #416237;
+  font:
+    650 12px/1.3 Figtree,
+    sans-serif;
+}
+.opening-hours-apply:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.opening-hours-day {
+  border-bottom: 1px solid #eeeadf;
+}
+.opening-hours-day:last-child {
+  border-bottom: 0;
+}
+.opening-hours-day-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+}
+.opening-hours-form.uzta-form .opening-hours-days .opening-hours-toggle,
+.product-editor-form.uzta-form .opening-hours-toggle {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+.opening-hours-toggle .opening-hours-switch {
+  order: -1;
+  flex-shrink: 0;
+}
+.opening-hours-days
+  .opening-hours-toggle
+  input:checked
+  + .opening-hours-switch
+  > span {
+  transform: translateX(17px);
+}
+.opening-hours-days .opening-hours-toggle input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  z-index: 1;
+  cursor: pointer;
+}
+.opening-hours-edit-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 8px 9px;
+  border: 1px solid #dce3d3;
+  border-radius: 11px;
+  background: #f2f6ec;
+  color: #45683b;
+  font:
+    650 12px/1.3 Figtree,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.opening-hours-edit-day[aria-expanded="true"] {
+  border-color: #8da27a;
+  background: #e5eddc;
+}
+.opening-hours-day-inputs {
+  padding: 2px 0 13px;
+}
+.opening-hours-form.uzta-form .opening-hours-day-inputs label {
+  font-size: 10px;
+}
+.opening-hours-per-day-hint {
+  margin: 0;
+  color: #838b79;
+  font-size: 11px;
+  line-height: 1.5;
+}
+@media (max-width: 360px) {
+  .opening-hours-day-row {
+    gap: 6px;
+  }
+  .opening-hours-edit-day {
+    font-size: 10px;
+    padding-inline: 5px;
+  }
+  .opening-hours-toggle {
+    gap: 6px;
+  }
+  .opening-hours-toggle .opening-hours-switch {
+    width: 36px;
+    height: 23px;
+    padding: 3px;
+  }
+  .opening-hours-toggle .opening-hours-switch > span {
+    width: 17px;
+    height: 17px;
+  }
+  .opening-hours-days
+    .opening-hours-toggle
+    input:checked
+    + .opening-hours-switch
+    > span {
+    transform: translateX(13px);
+  }
+}
+.product-pickup-shared-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 11px;
+  border-radius: 11px;
+  background: #edf2e6;
+  color: #58734c;
+  font-size: 11px;
+  line-height: 1.5;
+  margin: 0 0 12px;
+}
+.product-pickup-shared-note svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.product-pickup-summary {
+  margin: 0 0 10px;
+}
+.product-pickup-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 12px;
+  color: #68775d;
+}
+.product-pickup-summary dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.product-editor-form.uzta-form .product-pickup-editor {
+  display: block;
+  border: 1px solid #e4dacb;
+  border-radius: 14px;
+  background: #f7f6ef;
+  padding: 12px;
+  margin: 12px 0;
+  min-width: 0;
+}
+.product-pickup-edit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px;
+  border: 1px solid #d5decb;
+  border-radius: 11px;
+  background: #fffdf9;
+  color: #416237;
+  font-size: 12px;
+  font-weight: 650;
+}
+.product-pickup-save-note {
+  margin: 10px 0 0;
+  color: #8a9081;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.product-pickup-editor .opening-hours-days .opening-hours-toggle {
+  font-weight: 650;
+}
+.product-editor-form.uzta-form .product-pickup-editor .opening-hours-clock {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr));
+  gap: 9px;
+}
+.product-editor-form.uzta-form
+  .product-pickup-editor
+  .opening-hours-clock
+  label {
+  font-size: 10px;
+  margin: 0;
+}
+.product-editor-form.uzta-form
+  .product-pickup-editor
+  .opening-hours-clock
+  input {
+  min-width: 0;
+  padding: 9px;
+  font-size: 15px;
+}
+.product-pickup-editor .opening-hours-presets {
+  gap: 6px;
+}
+.product-pickup-editor .opening-hours-presets > button {
+  font-size: 11px;
+  padding-inline: 9px;
+}

@@ -1,0 +1,84 @@
+/* Sign-in screen. Embedded access forms keep their existing layout. */
+.access-page {
+  max-width: 480px;
+  margin: 20px auto 32px;
+}
+.access-page h1 {
+  margin: 0 0 12px;
+  font-family: var(--redesign-serif, Georgia, serif);
+  font-size: clamp(2.1rem, 8vw, 3rem);
+  line-height: 1.04;
+}
+.access-page > p:not(.access-divider) {
+  margin: 0 0 24px;
+  color: #545e52;
+  line-height: 1.55;
+}
+:is(.access-page, .access-checkout) .access-google button {
+  width: 100%;
+  min-height: 52px;
+  color: #202823;
+  background: #fff;
+  border: 1px solid var(--redesign-border, #e4dacb);
+  border-radius: 14px;
+}
+.access-page .access-google > div > p {
+  margin-top: 8px;
+}
+:is(.access-page, .access-checkout) .access-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 20px;
+  color: #545e52;
+  font-size: 0.82rem;
+}
+:is(.access-page, .access-checkout) .access-divider::before,
+:is(.access-page, .access-checkout) .access-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--redesign-border, #e4dacb);
+}
+.access-page .uzta-form {
+  gap: 14px;
+}
+.access-page .uzta-form label {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.access-page .uzta-form input {
+  min-height: 52px;
+  background: #fff;
+  border: 1px solid var(--redesign-border, #e4dacb);
+  border-radius: 12px;
+  font-size: 16px;
+}
+.access-page .access-reset {
+  justify-self: end;
+  min-height: 44px;
+  margin-top: -6px;
+}
+.access-page .uzta-form > .primary {
+  min-height: 54px;
+  background: var(--redesign-forest, #1e3b2a);
+  border-radius: 14px;
+}
+.access-page > .text-button,
+.access-page .access-explore {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin: 12px auto 0;
+}
+.access-page .access-explore,
+.access-page .access-privacy a {
+  color: #47554a;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.access-page .access-privacy {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 0.82rem;
+}

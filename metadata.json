@@ -1,0 +1,6 @@
+{
+  "name": "UZTA",
+  "description": "Plataforma para conectar productores locales de Iparralde y consumidores.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

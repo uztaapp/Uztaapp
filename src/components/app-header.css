@@ -1,0 +1,322 @@
+/* Shared controls keep the same edge, size and order on every page. */
+html {
+  scrollbar-gutter: stable;
+}
+.app {
+  --header-content-inset: 18px;
+  --header-edge: 18px;
+}
+@media (max-width: 360px) {
+  .app {
+    --header-content-inset: 14px;
+    --header-edge: 12px;
+  }
+}
+.app:has(.uzta-home) {
+  --header-content-inset: 18px;
+}
+.app:has(
+  .markets-page,
+  .producer-dashboard,
+  .uzta-basket,
+  .uzta-profile,
+  .uzta-producer
+) {
+  --header-content-inset: 20px;
+}
+.app .app-header {
+  margin-inline: calc(var(--header-edge) - var(--header-content-inset));
+}
+.app:has(.uzta-explore) {
+  --header-content-inset: 0px;
+}
+.app:has(.producer-dashboard) > .app-header {
+  margin-inline: var(--header-edge);
+}
+.app-header {
+  --app-header-row: 44px;
+  padding: max(11px, env(safe-area-inset-top)) 0 3px;
+  color: var(--redesign-forest);
+}
+.app-header-navigation {
+  min-height: var(--app-header-row);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.app-header-back {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  pointer-events: auto;
+}
+.app-header-right {
+  display: flex;
+  align-items: center;
+  pointer-events: auto;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+.header-language {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  opacity: 0;
+}
+.language-control {
+  position: relative;
+  display: inline-flex;
+  min-height: 38px;
+  min-width: 53px;
+  flex: 0 0 53px;
+  width: 53px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding-inline: 8px;
+  border: 1px solid var(--redesign-border);
+  border-radius: 999px;
+  color: var(--redesign-forest);
+  background: #fffdf9;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+.language-control:focus-within {
+  outline: 2px solid var(--redesign-forest);
+  outline-offset: 2px;
+}
+.app-header-right .language-control {
+  margin-inline-start: 4px;
+}
+.app-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.app-header-actions:empty {
+  display: none;
+}
+.app-header-actions > button {
+  position: static;
+  display: grid;
+  place-items: center;
+  width: var(--app-header-row);
+  height: var(--app-header-row);
+  min-height: var(--app-header-row);
+  padding: 0;
+  color: #31552b;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+}
+.app-header-actions > button:hover {
+  background: #eaf1e4;
+}
+.app-header--home {
+  padding-block: max(11px, env(safe-area-inset-top)) 3px;
+}
+.app-header--home .app-header-back {
+  min-width: 0;
+}
+.app-header--home .app-header-actions:empty {
+  display: none;
+}
+.header-favorites,
+.header-close {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+}
+.header-favorites {
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.header-notifications,
+.header-notification-login {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+}
+.app-header-right .notification-bell {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.app-header-right .notification-bell > span {
+  position: absolute;
+  top: 0;
+  right: 0;
+  max-width: 26px;
+  overflow: hidden;
+}
+.app-header--home .home-location {
+  width: 100%;
+}
+.app-header--home .home-location span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.header-close {
+  visibility: hidden;
+}
+.app:has(.access-page) .header-close {
+  visibility: visible;
+}
+.app:has(.access-page, .checkout-receipt) > .bottom-navigation {
+  display: none;
+}
+.app:has(> .app-header) > main {
+  padding-top: 0;
+}
+.app:has(.markets-page, .producer-dashboard, .uzta-basket, .uzta-profile) {
+  padding-inline: 20px;
+}
+.app:has(.markets-page, .producer-dashboard, .uzta-basket, .uzta-profile)
+  > main {
+  padding-top: 0;
+}
+
+.app-header--compact .app-header-right {
+  margin-inline-start: auto;
+}
+.app-header--compact .app-header-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.app:has(> .app-header) > main {
+  padding-bottom: calc(110px + env(safe-area-inset-bottom));
+}
+.app > nav.bottom-navigation {
+  padding: 8px 8px calc(10px + env(safe-area-inset-bottom));
+  background: var(--redesign-paper);
+  border-color: var(--redesign-border);
+  align-items: stretch;
+}
+.app > nav.bottom-navigation a {
+  min-width: 0;
+  min-height: 52px;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 12px;
+  color: var(--redesign-muted);
+}
+.app > nav.bottom-navigation a > span:last-child {
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.app > nav.bottom-navigation a.active {
+  color: var(--redesign-forest);
+}
+.app > nav.bottom-navigation a .nav-icon {
+  flex-shrink: 0;
+  background: transparent;
+}
+.app > nav.bottom-navigation a .nav-icon > svg {
+  fill: none;
+  stroke-width: 1.9;
+}
+.app > nav.bottom-navigation a.active .nav-icon > svg {
+  stroke-width: 2.35;
+}
+
+.app:has(.uzta-explore) .uzta-explore {
+  height: calc(100dvh - 71px - env(safe-area-inset-bottom));
+  min-height: 0;
+}
+body:has(.uzta-explore) .local-strip + .app .uzta-explore {
+  height: calc(100dvh - 99px - env(safe-area-inset-bottom));
+}
+
+.app-header-title {
+  flex: 1;
+  min-width: 0;
+  color: #171b15;
+  font-size: 18px;
+  font-weight: 750;
+  line-height: 1.25;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+.app-header-title + .app-header-right {
+  margin-inline-start: 0;
+}
+
+.app-header-navigation {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--redesign-border);
+}
+.app-header-brand {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+.app-header-brand img {
+  display: block;
+  width: 100px;
+  height: 33px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+.app-header-secondary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+}
+.app-header-secondary:has(.app-header-actions:empty):not(
+    :has(.app-header-back)
+  ) {
+  display: none;
+}
+.app-header-secondary .app-header-actions {
+  margin-inline-start: auto;
+}
+.app-header-secondary .header-close {
+  display: none;
+}
+.app-header-secondary:has(.header-close):has(.app-header-actions:empty) {
+  display: none;
+}
+.app:has(.access-page) .app-header-secondary:has(.header-close) {
+  display: flex;
+}
+.app:has(.access-page) .app-header-secondary .header-close {
+  display: grid;
+}
+.app-header--home .home-location {
+  width: auto;
+  max-width: 100%;
+}
+.product-editor-brand .app-header-navigation {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+@media (max-width: 360px) {
+  .app-header-brand img {
+    width: 72px;
+    height: 28px;
+  }
+  .product-editor-brand.app-header {
+    padding-inline: 12px;
+  }
+  .product-editor-close {
+    width: 32px;
+  }
+}
