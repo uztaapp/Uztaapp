@@ -108,7 +108,6 @@ test("the header stays available across routes and switches the 404 and producer
   for (const href of [
     "/explorar",
     "/cesta",
-    "/mercados",
     "/perfil",
     "/privacidad",
     "/404-inexistente",

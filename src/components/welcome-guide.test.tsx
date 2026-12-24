@@ -38,7 +38,7 @@ test("welcomes a first visitor, supports going back and remembers completion", (
   fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
   expect(screen.getByText("Tomates")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Siguiente" }));
-  expect(screen.getByText(/Si ofrece recogida en mercado/)).toBeInTheDocument();
+  expect(screen.getByText(/El productor sabe cuándo vas\./)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Empezar a explorar" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(localStorage.getItem(WELCOME_KEY)).toBe("seen");

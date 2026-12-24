@@ -115,7 +115,6 @@ test("Explore fills the viewport without the common header and retains map contr
 
 test.each([
   "/",
-  "/mercados",
   "/cesta",
   "/perfil",
   "/perfil?apartado=cuenta",

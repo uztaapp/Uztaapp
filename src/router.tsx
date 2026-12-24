@@ -1,6 +1,5 @@
 import { useOffline } from "./lib/connection";
 import { usePageMeta } from "./lib/page-meta";
-import { Mercados } from "./pages/mercados";
 import {
   NavigationOrigin,
   useNavigationOrigin,
@@ -135,15 +134,13 @@ function NavigationItem({
 }) {
   const section = useNavigationOrigin();
   const props = useLinkProps({ to });
-  const active = section === to || (section === "/mercados" && to === "/");
+  const active = section === to;
   return (
     <a
       {...props}
       aria-label={t(label)}
       className={active ? "active" : undefined}
-      aria-current={
-        active ? (section === "/mercados" ? "location" : "page") : undefined
-      }
+      aria-current={active ? "page" : undefined}
       data-status={active ? "active" : undefined}
     >
       {children}
@@ -214,12 +211,6 @@ function NotFound() {
             <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </li>
-        <li>
-          <Link to="/mercados">
-            {t("Mercados de esta semana")}
-            <ArrowRight size={16} aria-hidden="true" />
-          </Link>
-        </li>
       </ul>
       <Link className="primary" to="/">
         {t("Volver al inicio")}
@@ -280,14 +271,6 @@ const profile = createRoute({
   }),
   component: Perfil,
 });
-const markets = createRoute({
-  getParentRoute: () => root,
-  path: "/mercados",
-  validateSearch: (s: Record<string, unknown>): { mercado?: string } => ({
-    mercado: typeof s.mercado === "string" ? s.mercado : undefined,
-  }),
-  component: Mercados,
-});
 const privacy = createRoute({
   getParentRoute: () => root,
   path: "/privacidad",
@@ -295,7 +278,6 @@ const privacy = createRoute({
 });
 export const routeTree = root.addChildren([
   privacy,
-  markets,
   home,
   explore,
   producer,

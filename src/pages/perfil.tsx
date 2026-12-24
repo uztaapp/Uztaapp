@@ -1,7 +1,6 @@
 import { SkeletonLines } from "../components/route-loading";
 import { usePageMeta } from "../lib/page-meta";
 import { useOffline } from "../lib/connection";
-import { MarketManager } from "../components/market-manager";
 import { HeaderActions } from "../components/app-header";
 import { NotificationBell } from "../components/notification-bell";
 import {
@@ -156,13 +155,6 @@ export function Perfil() {
     );
   const producerAllowed =
     mode === "demo" ? !!managedFarmId : canManageProducer(data, managedFarmId);
-  if (search.apartado === "mercados-admin")
-    return (
-      <>
-        <h1 className="sr-only">{title}</h1>
-        <MarketManager admin />
-      </>
-    );
   if (search.apartado === "solicitudes") return <ProducerRequestsAdmin />;
   if (
     [
@@ -200,7 +192,6 @@ export function Perfil() {
         "tienda",
         "horarios",
         "estadisticas",
-        "mercados",
       ].includes(search.apartado))
   )
     return <ProducerDashboard section={search.apartado ?? "panel"} />;

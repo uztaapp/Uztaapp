@@ -59,7 +59,7 @@ if (existsSync(".git")) {
     .filter(Boolean);
   for (const remote of remotes)
     assert(
-      /^origin\s+https:\/\/github\.com\/uztaapp\/Uzta\.git\s+\((fetch|push)\)$/.test(
+      /^origin\s+https:\/\/github\.com\/uztaapp\/Uzta(app)?\.git\s+\((fetch|push)\)$/.test(
         remote,
       ),
       "Only the independent UZTA GitHub repository is authorized",

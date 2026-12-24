@@ -187,13 +187,8 @@ test("a reservation survives a reload and can be marked collected in the produce
       .getByLabelText("Fecha de recogida")
       .querySelector('option[value="2040-01-01"]'),
   ).toBeNull();
-  const market = screen.getByText("Recogida en mercado");
-  expect(market.closest("details")).not.toHaveAttribute("open");
-  fireEvent.click(market);
-  fireEvent.change(screen.getByLabelText("Franja de mercado"), {
-    target: { value: "market" },
-  });
-  expect(screen.getByRole("button", { name: "Revisar reserva" })).toBeEnabled();
+  expect(screen.queryByText("Recogida en mercado")).toBeNull();
+  expect(screen.queryByLabelText("Franja de mercado")).toBeNull();
   fireEvent.change(screen.getByRole("textbox"), {
     target: { value: "Recogeré la cesta por la tarde." },
   });

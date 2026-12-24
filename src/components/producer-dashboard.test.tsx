@@ -3,27 +3,11 @@ import { test, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { ProducerDashboard } from "./producer-dashboard";
 import { AppContext, type AppContextValue } from "../app-context";
-import { emptyMarkets } from "../lib/markets";
 import { setLanguage, t } from "../lib/language";
 import { producerActivityLabels } from "../lib/producer-activity-labels";
 import { seedStore } from "../lib/local-model";
-const marketState = vi.hoisted(() => ({
-  data: null as ReturnType<typeof emptyMarkets> | null,
-  error: "",
-  loading: false,
-}));
-vi.mock("./market-data", () => ({
-  useMarkets: () => ({
-    ...marketState,
-    data: marketState.data ?? emptyMarkets(),
-    reload: vi.fn(),
-  }),
-}));
 vi.mock("./notification-bell", () => ({
   NotificationBell: () => <button aria-label="Notificaciones" />,
-}));
-vi.mock("./market-manager", () => ({
-  MarketManager: () => <p>Existing market manager</p>,
 }));
 vi.mock("../pages/gestion", () => ({
   Gestion: ({ section, create }: any) => (
@@ -44,9 +28,6 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 afterEach(() => {
   cleanup();
-  marketState.data = null;
-  marketState.error = "";
-  marketState.loading = false;
   setLanguage("es");
 });
 function mount(
@@ -160,13 +141,13 @@ test("real activity counters are scoped to the managed farm and exclude example 
   ).toHaveAttribute("href", "/perfil?apartado=productos");
 });
 
-test("market loading/error never becomes an invented zero", () => {
-  marketState.error = "No se pudieron cargar los mercados. Inténtalo de nuevo.";
+test("markets section and metric are hidden from producer dashboard", () => {
   mount("urki", true);
   expect(
-    screen.getByRole("link", { name: /Próximos mercados confirmados/ }),
-  ).toHaveTextContent("—");
-  expect(screen.getByText(marketState.error)).toBeInTheDocument();
+    screen.queryByRole("link", { name: /Próximos mercados confirmados/ }),
+  ).toBeNull();
+  expect(screen.queryByRole("link", { name: /Mis mercados/ })).toBeNull();
+  expect(screen.queryByRole("link", { name: /Añadir mercado/ })).toBeNull();
 });
 
 test("all tasks remain accessible through Show all", () => {

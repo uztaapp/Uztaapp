@@ -430,9 +430,7 @@ export function WelcomeDemo({ step }: { step: number }) {
               <div className="welcome-feature-note">
                 <CalendarDays size={18} />
                 <p>
-                  {t(
-                    "El productor sabe cuándo vas. Si ofrece recogida en mercado, también puedes elegirla.",
-                  )}
+                  {t("El productor sabe cuándo vas.")}
                 </p>
               </div>
             </>

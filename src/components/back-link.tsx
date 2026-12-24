@@ -11,7 +11,7 @@ export function BackLink({
   label,
   compact = false,
 }: {
-  to?: NavigationSection | "/mercados";
+  to?: NavigationSection;
   section?: string;
   label?: string;
   compact?: boolean;

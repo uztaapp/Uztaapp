@@ -4,7 +4,6 @@ import { CloudLoadFeedback } from "../components/route-loading";
 import { useOffline } from "../lib/connection";
 import { OriginalText } from "../components/original-text";
 import { usePageMeta } from "../lib/page-meta";
-import { verifiedMarketCatalogue } from "../lib/market-catalogue";
 import { ProductName } from "../components/product-text";
 import {
   useBuyerLocation,
@@ -25,16 +24,6 @@ import { Link } from "@tanstack/react-router";
 import { MapPin, ChevronDown, Minus, Plus, Search } from "lucide-react";
 import { Photo, euro, useDemo } from "../design";
 import { distanceLabel, distanceKm } from "../lib/nearby";
-const marketLocationReferences = verifiedMarketCatalogue.flatMap(({ data }) =>
-  data.latitude === null || data.longitude === null
-    ? []
-    : [
-        {
-          location: data.locality,
-          position: { lat: data.latitude, lng: data.longitude },
-        },
-      ],
-);
 function searchable(value: string) {
   return value
     .normalize("NFD")
@@ -61,13 +50,10 @@ export function Inicio() {
   const publicFarms = data.farms.filter(
     (farm) => farm.catalogVisible !== false,
   );
-  const localities = [
-    ...publicFarms.map((farm) => ({
-      location: farm.location,
-      position: sellerPosition(farm.position, farm.sellerType),
-    })),
-    ...marketLocationReferences,
-  ];
+  const localities = publicFarms.map((farm) => ({
+    location: farm.location,
+    position: sellerPosition(farm.position, farm.sellerType),
+  }));
   const nearbyTown =
     buyerLocation.source === "automatic"
       ? nearbyLocality(center, localities, 2)

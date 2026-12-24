@@ -18,7 +18,6 @@ export const sections = [
   "/explorar",
   "/cesta",
   "/pedidos",
-  "/mercados",
   "/perfil",
 ] as const;
 export type NavigationSection = (typeof sections)[number];

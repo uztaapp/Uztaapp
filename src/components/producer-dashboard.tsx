@@ -1,5 +1,3 @@
-import { LoadFeedback, SkeletonLines } from "./route-loading";
-import { MarketManager } from "./market-manager";
 import { canManageProducer } from "../lib/producer-approval";
 import { Link } from "@tanstack/react-router";
 import {
@@ -21,13 +19,8 @@ import {
 } from "lucide-react";
 import { useUzta } from "../app-context";
 import { useState } from "react";
-import { useMarkets } from "./market-data";
-import {
-  producerActivity,
-  producerMarketActivity,
-} from "../lib/producer-activity";
+import { producerActivity } from "../lib/producer-activity";
 import { pickupDate } from "../lib/pickup-date";
-import config from "../../config/uzta-cloud.public.json";
 import type { Farm } from "../lib/local-model";
 import { Photo } from "./presentation";
 import { Gestion } from "../pages/gestion";
@@ -39,7 +32,6 @@ const items = [
   ["Reservas y entregas", "pedidos", ShoppingCart],
   ["Mensajes", "mensajes", MessageCircle],
   ["Calendario", "horarios", CalendarDays],
-  ["Mis mercados", "mercados", CalendarDays],
   ["Mi perfil de productor", "tienda", Store],
   ["Estadísticas", "estadisticas", ChartNoAxesColumn],
   ["Ajustes", "cuenta", Settings],
@@ -124,17 +116,11 @@ export function ProducerDashboard({ section = "panel" }: { section?: string }) {
           </header>
         )}
         {section !== "panel" ? (
-          <>
-            {section === "mercados" ? (
-              <MarketManager />
-            ) : (
-              <Gestion
-                key={section}
-                section={section === "nuevo" ? "productos" : section}
-                create={section === "nuevo"}
-              />
-            )}
-          </>
+          <Gestion
+            key={section}
+            section={section === "nuevo" ? "productos" : section}
+            create={section === "nuevo"}
+          />
         ) : (
           <ProducerActivity farm={farm} activity={activity} />
         )}
@@ -151,11 +137,7 @@ function ProducerActivity({
   activity: ReturnType<typeof producerActivity>;
 }) {
   const { data } = useUzta();
-  const markets = useMarkets();
   const [expanded, setExpanded] = useState(false);
-  const upcoming = producerMarketActivity(markets.data, farm.id);
-  const marketsUnavailable =
-    !config.marketsReady || markets.loading || !!markets.error;
   const tasks = [
     ...activity.pending
       .slice()
@@ -189,16 +171,6 @@ function ProducerActivity({
       to: "/perfil" as const,
       search: { apartado: "productos" },
     })),
-    ...upcoming.map((o) => ({
-      id: "market-" + o.market.id,
-      label: "Preparar mercado",
-      title: o.market.name,
-      detail: `${o.market.locality} · ${pickupDate(o.day)}${o.opens && o.closes ? ` · ${o.opens}–${o.closes}` : ""}`,
-      photo: undefined,
-      Icon: CalendarDays,
-      to: "/perfil" as const,
-      search: { apartado: "mercados" },
-    })),
   ];
   const metrics = [
     {
@@ -216,14 +188,6 @@ function ProducerActivity({
       color: "orange",
       to: "/pedidos",
       search: { vista: "productor" },
-    },
-    {
-      value: marketsUnavailable ? "—" : upcoming.length,
-      label: "Próximos mercados confirmados",
-      Icon: CalendarDays,
-      color: "blue",
-      to: "/perfil",
-      search: { apartado: "mercados" },
     },
     {
       value: activity.completed,
@@ -268,17 +232,6 @@ function ProducerActivity({
           </Link>
         ))}
       </div>
-      {markets.loading && <SkeletonLines />}
-      <LoadFeedback
-        loading={markets.loading}
-        error={markets.error}
-        retry={markets.reload}
-      />
-      {!config.marketsReady && (
-        <p className="activity-status">
-          {t("Mercados pendiente de activación. No se han guardado cambios.")}
-        </p>
-      )}
       <div className="activity-quick" aria-label={t("Gestión rápida")}>
         <Link
           className="activity-add"
@@ -296,12 +249,6 @@ function ProducerActivity({
           <RefreshCw size={22} aria-hidden="true" />
           {t("Reponer producto")}
         </Link>
-        {config.marketsReady && (
-          <Link to="/perfil" search={{ apartado: "mercados" }}>
-            <CalendarDays size={22} aria-hidden="true" />
-            {t("Añadir mercado")}
-          </Link>
-        )}
       </div>
       <section
         className="activity-tasks"
@@ -377,16 +324,6 @@ function ProducerActivity({
             to: "/pedidos",
             search: { vista: "productor" },
           },
-          ...(config.marketsReady
-            ? [
-                {
-                  label: "Mis mercados y ferias",
-                  Icon: CalendarDays,
-                  to: "/perfil",
-                  search: { apartado: "mercados" },
-                },
-              ]
-            : []),
           {
             label: "Mi perfil de productor",
             Icon: UserRound,

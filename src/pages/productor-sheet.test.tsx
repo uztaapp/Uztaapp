@@ -53,7 +53,7 @@ test("the product sheet applies a provisional quantity only on add, without exce
   );
   expect(pickup.getByText("Recogida con el productor")).toBeVisible();
   expect(pickup.getByText(/17:00/)).toBeVisible();
-  expect(pickup.getByText("Mercado de prueba")).not.toBeVisible();
+  expect(pickup.queryByText("Mercado de prueba")).toBeNull();
 
   const description = screen.getByText(seed.farms[0].description);
   for (const name of ["Información", "Horarios", "Opiniones", "Productos"]) {

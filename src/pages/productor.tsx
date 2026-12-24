@@ -2,10 +2,8 @@ import { useOffline } from "../lib/connection";
 import { OpeningHoursSummary } from "../components/opening-hours";
 import "../components/opening-hours.css";
 import { PickupLocation } from "../components/pickup-location";
-import { useMarkets } from "../components/market-data";
-import { availableMarketPickups } from "../lib/markets";
 import { pickupDate } from "../lib/pickup-date";
-import { LoadFeedback, SkeletonLines } from "../components/route-loading";
+import { SkeletonLines } from "../components/route-loading";
 import { OriginalText } from "../components/original-text";
 import { usePageMeta } from "../lib/page-meta";
 import { distanceLabel, publicMapUrl } from "../lib/nearby";
@@ -48,7 +46,6 @@ import {
 } from "../lib/local-model";
 import { ShareStore } from "../components/share-store";
 import { sellerPosition } from "../lib/sellers";
-import type { MarketPickup } from "../lib/market-pickup";
 const ProducerLocationMap = lazy(
   () => import("../components/producer-location-map"),
 );
@@ -117,9 +114,8 @@ function ProducerProfile({
   const { data, run, mode, busy, storageError } = useDemo();
   const offline = useOffline();
   const buyerLocation = useBuyerLocation();
-  const markets = useMarkets();
-  const { direct, market } = nextPickups(farm, markets.data);
-  const nextPickup = direct ?? market;
+  const { direct } = nextPickups(farm);
+  const nextPickup = direct;
   const directSchedule =
     tab === "Horarios"
       ? farm.slots
@@ -255,8 +251,6 @@ function ProducerProfile({
       <ProducerPickup
         farm={farm}
         direct={direct}
-        market={market}
-        markets={markets}
       />
       <div
         className="producer-tabs"
@@ -465,48 +459,13 @@ type PickupOption = {
   date: string;
   start: string;
   end: string;
-  marketPickup?: MarketPickup;
-  marketLabel?: string;
-  marketParticipationId?: string;
 };
 
-function nextPickups(
-  farm: Farm,
-  marketData: ReturnType<typeof useMarkets>["data"],
-) {
-  const slots = farm.slots
-    .filter((slot) => futureSlot(slot))
-    .sort(comparePickups);
-  const direct = slots.find((slot) => !isMarketPickupSlot(slot));
-  const marketOptions = [
-    ...slots.filter(isMarketPickupSlot).map((slot) => ({
-      ...slot,
-      marketLabel: slot.marketLabel ?? t("Recogida en mercado"),
-    })),
-    ...availableMarketPickups(marketData, farm.id).flatMap(
-      ({ day, opens, closes, market }) =>
-        opens && closes
-          ? [
-              {
-                date: day,
-                start: opens,
-                end: closes,
-                marketPickup: {
-                  id: market.id,
-                  name: market.name,
-                  address: market.address,
-                  locality: market.locality,
-                  lat: market.latitude,
-                  lng: market.longitude,
-                  date: day,
-                  timezone: market.timezone,
-                },
-              },
-            ]
-          : [],
-    ),
-  ].sort(comparePickups);
-  return { direct, market: marketOptions[0] };
+function nextPickups(farm: Farm) {
+  const direct = farm.slots
+    .filter((slot) => futureSlot(slot) && !isMarketPickupSlot(slot))
+    .sort(comparePickups)[0];
+  return { direct };
 }
 
 function comparePickups(a: PickupOption, b: PickupOption) {
@@ -516,13 +475,9 @@ function comparePickups(a: PickupOption, b: PickupOption) {
 function ProducerPickup({
   farm,
   direct,
-  market,
-  markets,
 }: {
   farm: Farm;
   direct?: PickupOption;
-  market?: PickupOption;
-  markets: ReturnType<typeof useMarkets>;
 }) {
   return (
     <section
@@ -548,32 +503,6 @@ function ProducerPickup({
               "El productor aún no ha publicado horarios de recogida directa.",
             )}
           </p>
-        )}
-        {(market || markets.loading || markets.error) && (
-          <details
-            className="producer-market-pickup"
-            open={!direct && !!market}
-          >
-            <summary>{t("Recogida en mercado")}</summary>
-            <LoadFeedback
-              loading={markets.loading}
-              error={markets.error}
-              retry={markets.reload}
-            />
-            {market && (
-              <>
-                <p>
-                  <PickupTime pickup={market} />
-                </p>
-                <PickupLocation
-                  compact
-                  farm={farm}
-                  market={market.marketPickup}
-                  marketLabel={market.marketLabel}
-                />
-              </>
-            )}
-          </details>
         )}
         <p>
           {t(
@@ -741,13 +670,7 @@ function ProductSheet({
                   <div>
                     <MapPin size={18} aria-hidden="true" />
                     <div>
-                      <strong>
-                        {t(
-                          next && isMarketPickupSlot(next)
-                            ? "Recogida en mercado"
-                            : "Recogida con el productor",
-                        )}
-                      </strong>
+                      <strong>{t("Recogida con el productor")}</strong>
                       <p>
                         {next ? (
                           <PickupTime pickup={next} />
@@ -757,14 +680,7 @@ function ProductSheet({
                           )
                         )}
                       </p>
-                      {next && (
-                        <PickupLocation
-                          compact
-                          farm={farm}
-                          market={next.marketPickup}
-                          marketLabel={next.marketLabel}
-                        />
-                      )}
+                      {next && <PickupLocation compact farm={farm} />}
                     </div>
                   </div>
                   <div>

@@ -10,7 +10,6 @@ import { usePageMeta } from "../lib/page-meta";
 import { PickupProducer } from "../components/pickup-producer";
 import { ProductName } from "../components/product-text";
 import { ReservationQr } from "../components/reservation-qr";
-import { MarketPickupChoices } from "../components/market-pickup-choices";
 import { PaymentChoice } from "../components/eusko";
 import {
   acceptsEusko,
@@ -46,7 +45,6 @@ import {
   futureSlot,
   isMarketPickupSlot,
   type ReservationSelection,
-  type Slot,
 } from "../lib/local-model";
 import { pickupCalendarUrl } from "../lib/pickup-calendar";
 
@@ -89,8 +87,6 @@ export function Cesta() {
   const paymentEnabled = mode === "demo" || cloudConfig.euskoReady;
   const slots = farm?.slots.filter((s) => futureSlot(s)) ?? [];
   const directSlots = slots.filter((s) => !isMarketPickupSlot(s));
-  const marketSlots = slots.filter(isMarketPickupSlot);
-  const marketEnabled = cloudConfig.marketsReady && mode === "cloud";
   const total = items.reduce(
     (sum, p) => sum + p.priceCents * data.quantities[p.id],
     0,
@@ -99,7 +95,7 @@ export function Cesta() {
     (p) => !productReservable(p) || data.quantities[p.id] > p.stock,
   );
   const dates = [...new Set(directSlots.map((s) => s.date))].sort();
-  const chosenSlot = slots.find((s) => s.id === slot && s.date === date);
+  const chosenSlot = directSlots.find((s) => s.id === slot && s.date === date);
   const validSlot = !!chosenSlot;
   const multipleSellers = new Set(items.map((p) => p.farmId)).size > 1;
   const groups = [...new Set(items.map((item) => item.farmId))].map((id) => ({
@@ -152,7 +148,10 @@ export function Cesta() {
     sellers.every(
       (seller) =>
         seller.slots.some(
-          (s) => s.id === choices[seller.id]?.slot && futureSlot(s),
+          (s) =>
+            s.id === choices[seller.id]?.slot &&
+            futureSlot(s) &&
+            !isMarketPickupSlot(s),
         ) && paymentAllowed(seller, choices[seller.id]?.payment ?? "EUR"),
     );
   async function reserveBatch() {
@@ -342,7 +341,10 @@ export function Cesta() {
       {groups.map(({ id, seller, products }, index) => {
         const pickup = multipleSellers
           ? seller?.slots.find(
-              (s) => s.id === choices[id]?.slot && futureSlot(s),
+              (s) =>
+                s.id === choices[id]?.slot &&
+                futureSlot(s) &&
+                !isMarketPickupSlot(s),
             )
           : chosenSlot;
         return (
@@ -494,9 +496,6 @@ export function Cesta() {
             <p>{t("Descubre qué tienen los productores esta semana.")}</p>
             <Link className="primary" to="/">
               {t("Ver productos")}
-            </Link>
-            <Link className="text-button" to="/mercados">
-              {t("Mercados de esta semana")}
             </Link>
           </div>
         ) : null)}
@@ -724,7 +723,6 @@ export function Cesta() {
               {sellers.map((seller) => {
                 const upcoming = seller.slots.filter((s) => futureSlot(s));
                 const direct = upcoming.filter((s) => !isMarketPickupSlot(s));
-                const market = upcoming.filter(isMarketPickupSlot);
                 const selected = choices[seller.id]?.slot ?? "";
                 const select = (slot: string) =>
                   setChoices((previous) => ({
@@ -784,15 +782,6 @@ export function Cesta() {
                         )}
                       </p>
                     )}
-                    <SecondaryPickup
-                      producer={seller.id}
-                      enabled={marketEnabled}
-                      slots={market}
-                      selected={selected}
-                      onSelect={select}
-                      busy={busy || offline}
-                      hasDirect={direct.length > 0}
-                    />
                     {paymentEnabled &&
                       (acceptsEusko(seller) ||
                         choices[seller.id]?.payment === "EUSKO") && (
@@ -866,11 +855,7 @@ export function Cesta() {
                       <label>
                         {t("Fecha de recogida")}
                         <select
-                          value={
-                            chosenSlot && isMarketPickupSlot(chosenSlot)
-                              ? ""
-                              : date
-                          }
+                          value={date}
                           onChange={(e) => {
                             setDate(e.target.value);
                             setSlot("");
@@ -888,17 +873,9 @@ export function Cesta() {
                       <label>
                         {t("Franja horaria")}
                         <select
-                          value={
-                            chosenSlot && isMarketPickupSlot(chosenSlot)
-                              ? ""
-                              : slot
-                          }
+                          value={slot}
                           onChange={(e) => setSlot(e.target.value)}
-                          disabled={
-                            busy ||
-                            !date ||
-                            (chosenSlot && isMarketPickupSlot(chosenSlot))
-                          }
+                          disabled={busy || !date}
                         >
                           <option value="">{t("Selecciona una franja")}</option>
                           {directSlots
@@ -917,20 +894,6 @@ export function Cesta() {
                         "El productor aún no ha publicado horarios de recogida directa.",
                       )}
                     </p>
-                  )}
-                  {farm && (
-                    <SecondaryPickup
-                      producer={farm.id}
-                      enabled={marketEnabled}
-                      slots={marketSlots}
-                      selected={slot}
-                      onSelect={(id, day) => {
-                        setSlot(id);
-                        setDate(day);
-                      }}
-                      busy={busy || offline}
-                      hasDirect={directSlots.length > 0}
-                    />
                   )}
                   <details className="pickup-message">
                     <summary>
@@ -1062,63 +1025,4 @@ export function Cesta() {
   );
 }
 
-function SecondaryPickup({
-  producer,
-  enabled,
-  slots,
-  selected,
-  onSelect,
-  busy,
-  hasDirect,
-}: {
-  producer: string;
-  enabled: boolean;
-  slots: Slot[];
-  selected: string;
-  onSelect: (id: string, day: string) => void;
-  busy: boolean;
-  hasDirect: boolean;
-}) {
-  if (!enabled && !slots.length) return null;
-  return (
-    <details
-      className="pickup-message checkout-market-pickup"
-      open={!hasDirect || slots.some((slot) => slot.id === selected)}
-    >
-      <summary>{t("Recogida en mercado")}</summary>
-      {slots.length > 0 && (
-        <label>
-          {t("Franja de mercado")}
-          <select
-            value={slots.some((slot) => slot.id === selected) ? selected : ""}
-            disabled={busy}
-            onChange={(event) => {
-              const slot = slots.find(
-                (entry) => entry.id === event.target.value,
-              );
-              onSelect(slot?.id ?? "", slot?.date ?? "");
-            }}
-          >
-            <option value="">{t("Selecciona una franja")}</option>
-            {slots.map((slot) => (
-              <option key={slot.id} value={slot.id}>
-                {slot.marketPickup?.name ??
-                  slot.marketLabel ??
-                  t("Recogida en mercado")}{" "}
-                · {pickupDate(slot.date)} · {slot.start} – {slot.end}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {enabled && (
-        <MarketPickupChoices
-          producer={producer}
-          onSelect={onSelect}
-          disabled={busy}
-          hasExistingSlots={slots.length > 0}
-        />
-      )}
-    </details>
-  );
-}
+

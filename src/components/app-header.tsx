@@ -145,9 +145,6 @@ export function HeaderLayout({ children }: { children: ReactNode }) {
   const pathname = location.pathname;
   const origin = useNavigationOrigin();
   const section = (location.search as { apartado?: string }).apartado;
-  const marketDetail =
-    pathname === "/mercados" &&
-    !!(location.search as { mercado?: string }).mercado;
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
   const personal = ["solicitudes", "favoritos", "comisiones"].includes(
     section ?? "",
@@ -171,8 +168,6 @@ export function HeaderLayout({ children }: { children: ReactNode }) {
               >
                 <X size={23} aria-hidden="true" />
               </Link>
-            ) : marketDetail ? (
-              <BackLink compact to="/mercados" />
             ) : pathname === "/perfil" &&
               section === "favoritos" &&
               location.state.favoriteReturnTo === "/" ? (

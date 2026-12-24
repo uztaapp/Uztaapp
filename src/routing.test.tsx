@@ -35,7 +35,6 @@ test("client navigation updates the page title, primary heading and robots metad
     ["/", "Inicio", "Productores cerca"],
     ["/explorar", "Productores", "Productores"],
     ["/cesta", "Cesta", "Tu cesta"],
-    ["/mercados", "Mercados", "Mercados"],
     ["/perfil", "Mi perfil", "Mi perfil"],
     ["/productor?tienda=urki", "Ferme de l’Urki", "Ferme de l’Urki"],
     ["/privacidad", "Privacidad", "Privacidad"],
@@ -74,7 +73,6 @@ test("direct routes render offline, without any backend request", async () => {
     ["/productor", "Ferme de l’Urki"],
     ["/cesta", "Tu cesta"],
     ["/pedidos", "Mis pedidos"],
-    ["/mercados", "Mercados"],
     ["/perfil", "Mi perfil"],
   ]) {
     const router = createRouter({
@@ -89,13 +87,7 @@ test("direct routes render offline, without any backend request", async () => {
     expect(
       screen.getByRole("navigation", { name: "Navegación principal" }),
     ).toBeInTheDocument();
-    if (path === "/mercados")
-      expect(
-        within(screen.getByRole("navigation")).getByRole("link", {
-          name: "Inicio",
-        }),
-      ).toHaveAttribute("aria-current", "location");
-    else if (path !== "/productor" && path !== "/pedidos")
+    if (path !== "/productor" && path !== "/pedidos")
       expect(
         screen
           .getAllByRole("link", {
@@ -181,4 +173,22 @@ test("404 keeps navigation, and its search opens the Productores results", async
   expect(
     within(nav).getByRole("link", { name: "Productores" }),
   ).toHaveAttribute("aria-current", "page");
+});
+
+test("/mercados is temporarily unavailable and renders NotFound without market links", async () => {
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({ initialEntries: ["/mercados"] }),
+  });
+  await router.load();
+  render(<RouterProvider router={router} />);
+  expect(
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Página no encontrada",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: /Mercados/i }),
+  ).not.toBeInTheDocument();
 });
