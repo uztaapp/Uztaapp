@@ -332,5 +332,85 @@ export const bookingLabels: Record<string, readonly [string, string, string]> =
       "Total cannot be calculated because some items lack a verified price.",
       "Ezin izan da guztira kalkulatu prezio egiaztaturik gabeko produktuak daudelako.",
     ],
+    "Filtrar por estado": [
+      "Filtrer par statut",
+      "Filter by status",
+      "Iragazi egoeraren arabera",
+    ],
+    "Buscar por código de reserva": [
+      "Rechercher par code de réservation",
+      "Search by reservation code",
+      "Bilatu erreserba-kodearen arabera",
+    ],
+    "Ordenar por": ["Trier par", "Sort by", "Ordenatu honen arabera"],
+    "Más recientes": ["Plus récentes", "Most recent", "Berrienak"],
+    "Fecha y franja de recogida": [
+      "Date et créneau de retrait",
+      "Pickup date and time",
+      "Bilketa-data eta ordutegia",
+    ],
+    "No hay pedidos que coincidan con los filtros.": [
+      "Aucune commande ne correspond aux filtres.",
+      "No orders match the current filters.",
+      "Ez dago iragazkiekin bat datorren eskaerarik.",
+    ],
+    "Limpiar filtros": [
+      "Effacer les filtres",
+      "Clear filters",
+      "Garbitu iragazkiak",
+    ],
+    "Cancelada el": ["Annulée le", "Cancelled on", "Ezeztatze-data:"],
+    "Cancelada por ti": [
+      "Annulée par vous",
+      "Cancelled by you",
+      "Zuk ezeztatua",
+    ],
+    "Cancelada por el comprador": [
+      "Annulée par l’acheteur",
+      "Cancelled by the buyer",
+      "Erosleak ezeztatua",
+    ],
+    "Cancelada por el vendedor": [
+      "Annulée par le vendeur",
+      "Cancelled by the seller",
+      "Saltzaileak ezeztatua",
+    ],
+    "Cancelación registrada": [
+      "Annulation enregistrée",
+      "Cancellation recorded",
+      "Ezeztatzea erregistratuta",
+    ],
+    "El plazo para cancelar esta reserva ya ha pasado porque la franja de recogida ha comenzado.":
+      [
+        "Le délai d’annulation est dépassé car le créneau de retrait a commencé.",
+        "The cancellation deadline has passed because the pickup slot has started.",
+        "Erreserba ezeztatzeko epea igaro da, bilketa-tartea hasi delako.",
+      ],
+    "El plazo para cancelar esta reserva ya ha pasado.": [
+      "Le délai pour annuler cette réservation est dépassé.",
+      "The deadline to cancel this reservation has passed.",
+      "Erreserba hau ezeztatzeko epea igaro da.",
+    ],
+    "Esta reserva ya está completada y no se puede cancelar.": [
+      "Cette réservation est déjà terminée et ne peut pas être annulée.",
+      "This reservation is already completed and cannot be cancelled.",
+      "Erreserba hau osatuta dago jada eta ezin da ezeztatu.",
+    ],
+    "Esta reserva está cancelada y no se puede completar.": [
+      "Cette réservation est annulée et ne peut pas être terminée.",
+      "This reservation is cancelled and cannot be completed.",
+      "Erreserba hau ezeztatuta dago eta ezin da osatu.",
+    ],
+    "La franja de recogida ya no está disponible o ha pasado.": [
+      "Le créneau de retrait n’est plus disponible ou est passé.",
+      "The pickup slot is no longer available or has passed.",
+      "Bilketa-tartea jada ez dago erabilgarri edo igaro da.",
+    ],
+    "Stock insuficiente o producto no disponible.": [
+      "Stock insuffisant ou produit indisponible.",
+      "Insufficient stock or product unavailable.",
+      "Ez dago behar adina stock edo produktua ez dago erabilgarri.",
+    ],
   };
+
 

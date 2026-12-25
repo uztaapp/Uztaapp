@@ -20,6 +20,7 @@ import {
 import { useUzta } from "../app-context";
 import { useState } from "react";
 import { producerActivity } from "../lib/producer-activity";
+import { reservationCode } from "../lib/checkout-receipt";
 import { pickupDate } from "../lib/pickup-date";
 import type { Farm } from "../lib/local-model";
 import { Photo } from "./presentation";
@@ -152,8 +153,10 @@ function ProducerActivity({
         label: activity.collectionDue.has(order.id)
           ? "Confirmar entrega"
           : "Gestionar reserva",
-        title: order.lines.map((l) => l.name).join(", "),
-        detail: `${pickupDate(order.pickup.date)} · ${order.pickup.start}–${order.pickup.end}`,
+        title: order.lines
+          .map((l) => `${l.quantity} ${t(l.unit)} ${l.name}`)
+          .join(", "),
+        detail: `#${reservationCode(order.id)} · ${pickupDate(order.pickup.date)} · ${order.pickup.start}–${order.pickup.end}`,
         photo: activity.products.find(
           (p) => p.id === order.lines[0]?.productId,
         ),
@@ -198,6 +201,10 @@ function ProducerActivity({
       search: { vista: "productor" },
     },
   ] as const;
+  const upcomingPickupCount = activity.upcomingPickups.reduce(
+    (sum, group) => sum + group.orders.length,
+    0,
+  );
   return (
     <section
       className="producer-activity"
@@ -232,6 +239,33 @@ function ProducerActivity({
           </Link>
         ))}
       </div>
+      <div
+        className="dashboard-status-strip"
+        aria-label={t("Resumen de actividad")}
+      >
+        <Link to="/perfil" search={{ apartado: "productos" }}>
+          <strong>{activity.available.length}</strong>
+          <span>{t("Disponibles")}</span>
+        </Link>
+        <Link
+          to="/perfil"
+          search={{ apartado: "productos" }}
+          className={activity.depleted.length > 0 ? "needs-attention" : undefined}
+        >
+          <strong>{activity.depleted.length}</strong>
+          <span>{t("Agotados")}</span>
+        </Link>
+        <Link
+          to="/pedidos"
+          search={{ vista: "productor" }}
+          className={
+            activity.collectionDue.size > 0 ? "needs-attention" : undefined
+          }
+        >
+          <strong>{upcomingPickupCount}</strong>
+          <span>{t("Próximas recogidas")}</span>
+        </Link>
+      </div>
       <div className="activity-quick" aria-label={t("Gestión rápida")}>
         <Link
           className="activity-add"
@@ -250,6 +284,70 @@ function ProducerActivity({
           {t("Reponer producto")}
         </Link>
       </div>
+      {activity.upcomingPickups.length > 0 && (
+        <section
+          className="activity-pickups"
+          aria-labelledby="activity-pickups-title"
+        >
+          <div className="dashboard-section-title">
+            <h2 id="activity-pickups-title">{t("Preparación de recogidas")}</h2>
+            <Link
+              className="text-button"
+              to="/pedidos"
+              search={{ vista: "productor" }}
+            >
+              {t("Ver todas")}
+            </Link>
+          </div>
+          {activity.upcomingPickups.slice(0, 3).map((group) => (
+            <div
+              key={group.key}
+              className={`pickup-group-card${group.isDue ? " is-due" : ""}`}
+            >
+              <div className="pickup-group-header">
+                <strong>
+                  {pickupDate(group.date)} · {group.start}–{group.end}
+                </strong>
+                <span className="pickup-group-badge">
+                  {group.isDue
+                    ? t("Recogida en curso")
+                    : t(
+                        group.orders.length === 1
+                          ? "{count} reserva"
+                          : "{count} reservas",
+                        { count: group.orders.length },
+                      )}
+                </span>
+              </div>
+              <ul className="pickup-group-orders">
+                {group.orders.map((order) => (
+                  <li key={order.id}>
+                    <Link
+                      to="/pedidos"
+                      search={{ vista: "productor", pedido: order.id }}
+                    >
+                      <span>
+                        <strong>#{reservationCode(order.id)}</strong>
+                        <span>
+                          {order.lines
+                            .map((l) => `${l.quantity} ${t(l.unit)} ${l.name}`)
+                            .join(", ")}
+                        </span>
+                        {order.message.trim() && (
+                          <small lang="" translate="no">
+                            {order.message.trim()}
+                          </small>
+                        )}
+                      </span>
+                      <ChevronRight size={17} aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
       <section
         className="activity-tasks"
         aria-labelledby="activity-tasks-title"

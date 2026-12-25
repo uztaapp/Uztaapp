@@ -69,7 +69,7 @@ test("sellers share profile list and removal", () => {
     screen.getByRole("button", { name: "Guardar en favoritos: Urki" }),
   );
   fireEvent.click(
-    screen.getByRole("tab", { name: "Productores y particulares" }),
+    screen.getByRole("tab", { name: "Productores y particulares (1)" }),
   );
   expect(screen.getByRole("link")).toBeInTheDocument();
   fireEvent.click(
@@ -87,4 +87,68 @@ test("guest keeps current page and receives existing login form", () => {
   expect(
     screen.getByRole("button", { name: "Guardar en favoritos: Ficha" }),
   ).toHaveAttribute("aria-pressed", "false");
+});
+
+test("deduplicates product and seller favorites, shows tab counts and availability status", () => {
+  const data = seedStore();
+  data.sessionActive = true;
+  data.products = [
+    { ...data.products[0], id: "tomates", name: "Tomates", stock: 0, availability: "sold_out", active: true },
+  ];
+  data.favorites = ["tomates", "tomates"];
+  data.sellerFavorites = ["urki", "urki"];
+  render(
+    <AppContext.Provider
+      value={
+        {
+          data,
+          mode: "demo",
+          busy: false,
+          run: vi.fn().mockResolvedValue(true),
+        } as unknown as AppContextValue
+      }
+    >
+      <MyFavorites />
+    </AppContext.Provider>,
+  );
+  expect(screen.getByRole("tab", { name: "Productos (1)" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("tab", { name: "Productores y particulares (1)" }),
+  ).toBeInTheDocument();
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(screen.getByText("Agotado")).toBeInTheDocument();
+});
+
+test("prevents duplicate favorite toggles on rapid double clicks", async () => {
+  let resolveRun: (v: boolean) => void = () => {};
+  const run = vi.fn<() => Promise<boolean>>(
+    () =>
+      new Promise((resolve) => {
+        resolveRun = resolve;
+      }),
+  );
+  const data = seedStore();
+  data.sessionActive = true;
+  render(
+    <AppContext.Provider
+      value={
+        {
+          data,
+          mode: "demo",
+          busy: false,
+          run,
+        } as unknown as AppContextValue
+      }
+    >
+      <FavoriteButton id="tomates" name="Tomates" />
+    </AppContext.Provider>,
+  );
+  const btn = screen.getByRole("button", {
+    name: "Guardar en favoritos: Tomates",
+  });
+  fireEvent.click(btn);
+  fireEvent.click(btn);
+  expect(run).toHaveBeenCalledTimes(1);
+  resolveRun(true);
+  await waitFor(() => expect(btn).toBeEnabled());
 });

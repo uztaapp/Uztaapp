@@ -234,25 +234,9 @@
   text-align: end;
 }
 .home-quantity {
-  display: grid;
   grid-column: 1 / -1;
   grid-row: 2;
   grid-template-columns: 44px 6ch 44px;
-  align-items: center;
-  justify-items: center;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.home-quantity > .home-reduce {
-  grid-column: 1;
-}
-.home-quantity > output {
-  grid-column: 2;
-  text-align: center;
-  font-weight: 750;
-}
-.home-quantity > .home-increase {
-  grid-column: 3;
 }
 .home-price {
   grid-column: 1;
@@ -271,7 +255,6 @@
   font-size: 11px;
   font-weight: 600;
 }
-.home-add,
 .home-result-favorite {
   display: grid;
   place-items: center;
@@ -289,15 +272,6 @@
 .home-result .home-result-favorite {
   min-height: 30px;
 }
-.home-add::before {
-  content: "";
-  grid-area: 1 / 1;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: #e5ede1;
-}
-.home-add svg,
 .home-result-favorite svg {
   grid-area: 1 / 1;
   width: 16px;

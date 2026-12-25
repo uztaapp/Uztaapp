@@ -169,6 +169,8 @@ const orderSchema = z.object({
   }),
   message: z.string().max(1000),
   status: z.enum(["Pendiente", "Completado", "Cancelado"]),
+  cancelledAt: z.string().nullable().optional(),
+  cancelledBy: z.string().nullable().optional(),
   lines: z.array(lineSchema).min(1),
   example: z.boolean(),
 });
@@ -630,13 +632,15 @@ export function transition(previous: LocalStore, command: Command): LocalStore {
   else if (command.type === "favorite") {
     if (!s.products.some((p) => p.id === command.id))
       throw Error("Producto desconocido.");
-    s.favorites = s.favorites.includes(command.id)
-      ? s.favorites.filter((id) => id !== command.id)
-      : [...s.favorites, command.id];
+    const current = new Set(s.favorites);
+    if (current.has(command.id)) current.delete(command.id);
+    else current.add(command.id);
+    s.favorites = [...current];
   } else if (command.type === "sellerFavorite") {
-    s.sellerFavorites = s.sellerFavorites.includes(command.id)
-      ? s.sellerFavorites.filter((id) => id !== command.id)
-      : [...s.sellerFavorites, command.id];
+    const current = new Set(s.sellerFavorites);
+    if (current.has(command.id)) current.delete(command.id);
+    else current.add(command.id);
+    s.sellerFavorites = [...current];
   } else if (command.type === "message") s.message = command.value;
   else if (command.type === "profile")
     s.profile = profileSchema.parse(command.value);

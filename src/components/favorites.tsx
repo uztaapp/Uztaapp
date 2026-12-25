@@ -1,11 +1,12 @@
 import { LoadFeedback } from "./route-loading";
 import { ProductName } from "./product-text";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Heart } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useUzta } from "../app-context";
 import { Modal, Photo } from "./presentation";
 import { euro } from "../lib/local-model";
+import { availabilityLabel, availabilityOf } from "../lib/availability";
 import { Access } from "./access";
 import { t, useLanguage } from "../lib/language";
 import { useOffline } from "../lib/connection";
@@ -26,6 +27,8 @@ export function FavoriteButton({
   const { data, run, busy, mode, show, storageError } = useUzta();
   const offline = useOffline();
   const [access, setAccess] = useState(false);
+  const [pending, setPending] = useState(false);
+  const lockRef = useRef(false);
   useEffect(() => {
     if (data.sessionActive) setAccess(false);
   }, [data.sessionActive]);
@@ -37,10 +40,13 @@ export function FavoriteButton({
       <button
         type="button"
         className={className}
-        disabled={busy || (mode === "cloud" && (offline || !!storageError))}
+        disabled={
+          busy || pending || (mode === "cloud" && (offline || !!storageError))
+        }
         aria-label={`${saved ? t("Quitar de favoritos") : t("Guardar en favoritos")}: ${name}`}
         aria-pressed={saved}
-        onClick={() => {
+        onClick={async () => {
+          if (lockRef.current || busy) return;
           if (!data.sessionActive) {
             setAccess(true);
             return;
@@ -53,10 +59,17 @@ export function FavoriteButton({
             show("Favoritos de vendedores pendientes de activación.");
             return;
           }
-          void run({
-            type: target === "product" ? "favorite" : "sellerFavorite",
-            id,
-          });
+          lockRef.current = true;
+          setPending(true);
+          try {
+            await run({
+              type: target === "product" ? "favorite" : "sellerFavorite",
+              id,
+            });
+          } finally {
+            lockRef.current = false;
+            setPending(false);
+          }
         }}
       >
         <Heart size={22} fill={saved ? "currentColor" : "none"} />
@@ -77,8 +90,9 @@ export function MyFavorites() {
   const { data, mode, busy, storageError, retryLoad } = useUzta();
   const offline = useOffline();
   const [tab, setTab] = useState("products");
-  const ids =
-    tab === "products" ? data.favorites : (data.sellerFavorites ?? []);
+  const productIds = [...new Set(data.favorites)];
+  const sellerIds = [...new Set(data.sellerFavorites ?? [])];
+  const ids = tab === "products" ? productIds : sellerIds;
   return (
     <section className="my-favorites">
       <div className="segmented" role="tablist" aria-label={t("Mis favoritos")}>
@@ -88,6 +102,7 @@ export function MyFavorites() {
           onClick={() => setTab("products")}
         >
           {t("Productos")}
+          {productIds.length > 0 ? ` (${productIds.length})` : ""}
         </button>
         <button
           role="tab"
@@ -95,6 +110,7 @@ export function MyFavorites() {
           onClick={() => setTab("sellers")}
         >
           {t("Productores y particulares")}
+          {sellerIds.length > 0 ? ` (${sellerIds.length})` : ""}
         </button>
       </div>
       <div role="tabpanel">
@@ -143,6 +159,7 @@ export function MyFavorites() {
                 )
               : data.farms.find((f) => f.id === product?.farmId);
           const available = !!farm && (tab === "sellers" || !!product);
+          const productStatus = product ? availabilityOf(product) : undefined;
           const row = (name: string, lang = farm?.nameLanguage ?? "") => (
             <article className="favorite-row" key={id}>
               {product && (
@@ -171,6 +188,11 @@ export function MyFavorites() {
                 {product && (
                   <small>
                     {euro(product.priceCents)} / {t(product.unit)}
+                  </small>
+                )}
+                {productStatus && productStatus !== "available" && (
+                  <small className={`favorite-status is-${productStatus}`}>
+                    {t(availabilityLabel(productStatus))}
                   </small>
                 )}
                 {farm && <small>{farm.location}</small>}

@@ -1,0 +1,59 @@
+.quantity-stepper {
+  display: grid;
+  grid-template-columns: 44px minmax(34px, auto) 44px;
+  align-items: center;
+  justify-items: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  border: 0;
+  background: transparent;
+}
+.quantity-stepper > .quantity-stepper-reduce {
+  grid-column: 1;
+}
+.quantity-stepper > output {
+  grid-column: 2;
+  min-width: 34px;
+  max-width: 84px;
+  overflow-wrap: anywhere;
+  text-align: center;
+  font-weight: 750;
+  padding-inline: 2px;
+}
+.quantity-stepper > .quantity-stepper-increase {
+  grid-column: 3;
+}
+.quantity-stepper-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--redesign-forest, #1e3b2a);
+  cursor: pointer;
+}
+.quantity-stepper-button::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #e5ede1;
+}
+.quantity-stepper-button svg {
+  grid-area: 1 / 1;
+  width: 16px;
+  height: 16px;
+}
+.quantity-stepper-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.quantity-stepper-button:focus-visible {
+  outline: 2px solid var(--redesign-forest, #1e3b2a);
+  outline-offset: -4px;
+}

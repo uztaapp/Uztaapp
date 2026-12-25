@@ -189,3 +189,65 @@ test("activity labels available in all four existing languages", () => {
     }
   }
 });
+
+test("pickup preparation groups exclude cancelled orders and never expose buyer email or internal id", () => {
+  mount("urki", true, (data) => {
+    const base = seedStore();
+    data.products = [
+      { ...base.products[0], id: "p1", farmId: "urki", stock: 5, active: true, availability: "available" },
+      { ...base.products[0], id: "p2", farmId: "urki", stock: 0, active: true, availability: "sold_out" },
+    ];
+    const order = { ...base.orders[0], farmId: "urki", example: false };
+    data.orders = [
+      {
+        ...order,
+        id: "aaaa1111-0000-4000-8000-000000000001",
+        customerId: "secret-buyer-uuid-999",
+        status: "Pendiente",
+        message: "Sin bolsa",
+        pickup: {
+          id: "slot-1",
+          date: "2026-12-28",
+          start: "10:00",
+          end: "11:00",
+          startsAt: "2026-12-28T09:00:00Z",
+        },
+        lines: [
+          {
+            productId: "p1",
+            name: "Tomates",
+            priceCents: 300,
+            unit: "kg",
+            quantity: 2,
+            crop: [0, 0, 0, 0],
+          },
+        ],
+      },
+      {
+        ...order,
+        id: "bbbb2222-0000-4000-8000-000000000002",
+        customerId: "secret-cancelled-uuid",
+        status: "Cancelado",
+        message: "Pedido cancelado",
+        pickup: {
+          id: "slot-1",
+          date: "2026-12-28",
+          start: "10:00",
+          end: "11:00",
+          startsAt: "2026-12-28T09:00:00Z",
+        },
+      },
+    ];
+  });
+  expect(screen.getByRole("link", { name: /Disponibles/ })).toHaveTextContent("1");
+  expect(screen.getByRole("link", { name: /Agotados/ })).toHaveTextContent("1");
+  expect(screen.getByRole("link", { name: /Próximas recogidas/ })).toHaveTextContent("1");
+  const section = screen.getByRole("region", { name: "Preparación de recogidas" });
+  expect(section).toHaveTextContent("#AAAA1111");
+  expect(section).toHaveTextContent("2 kg Tomates");
+  expect(section).toHaveTextContent("Sin bolsa");
+  expect(section).not.toHaveTextContent("BBBB2222");
+  expect(section).not.toHaveTextContent("Pedido cancelado");
+  expect(section).not.toHaveTextContent("secret-buyer-uuid-999");
+  expect(section).not.toHaveTextContent(/@/);
+});

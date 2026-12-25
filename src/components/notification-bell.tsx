@@ -102,6 +102,18 @@ export function NotificationBell({
     };
   }, [userId, mode, enabled, version]);
   useEffect(() => {
+    if (!enabled || mode !== "cloud" || !userId) return;
+    const onReconnect = () => {
+      if (!document.hidden && navigator.onLine !== false) void load();
+    };
+    window.addEventListener("online", onReconnect);
+    document.addEventListener("visibilitychange", onReconnect);
+    return () => {
+      window.removeEventListener("online", onReconnect);
+      document.removeEventListener("visibilitychange", onReconnect);
+    };
+  }, [enabled, mode, userId]);
+  useEffect(() => {
     if (
       !enabled ||
       mode !== "cloud" ||

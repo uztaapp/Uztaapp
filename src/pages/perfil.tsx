@@ -240,7 +240,7 @@ export function Perfil() {
   const locality =
     buyerLocation.locality || data.profile.location || detectedTown;
   const favoritesCount =
-    data.favorites.length + (data.sellerFavorites?.length ?? 0);
+    new Set(data.favorites).size + new Set(data.sellerFavorites ?? []).size;
   return (
     <div className="uzta-profile profile-account">
       <div className="page-title">

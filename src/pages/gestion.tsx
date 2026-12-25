@@ -11,6 +11,7 @@ import {
   AvailabilityFields,
   AvailabilityLabel,
 } from "../components/product-availability";
+import { availabilityLabel, availabilityOf } from "../lib/availability";
 import { t, useLanguage } from "../lib/language";
 import {
   lazy,
@@ -18,6 +19,7 @@ import {
   useState,
   useCallback,
   useEffect,
+  useRef,
   type FormEvent,
 } from "react";
 import { Link } from "@tanstack/react-router";
@@ -63,6 +65,13 @@ export function Gestion({
   const [edit, setEdit] = useState<Product | null>(null);
   const [pickupHours, setPickupHours] = useState<OpeningHours | null>(null);
   const [withdraw, setWithdraw] = useState<Product | null>(null);
+  const [productFilter, setProductFilter] = useState<
+    "all" | "available" | "sold_out" | "upcoming" | "withdrawn"
+  >("all");
+  const saveLockRef = useRef(false);
+  const withdrawLockRef = useRef(false);
+  const republishLockRef = useRef(false);
+  const [republishingId, setRepublishingId] = useState<string | null>(null);
   useEffect(() => {
     if (create && farm)
       setEdit({
@@ -172,7 +181,7 @@ export function Gestion({
   }
   async function saveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!edit || photoPending) return;
+    if (!edit || photoPending || saveLockRef.current || busy) return;
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const price = Number(String(form.get("price")).replace(",", "."));
@@ -208,40 +217,55 @@ export function Gestion({
       setError("Revisa la disponibilidad y las existencias.");
       return;
     }
-    if (
-      await run({
-        type: "product",
-        ...(pickupHours !== null ? { openingHours: pickupHours } : {}),
-        value: {
-          ...edit,
-          ...(sellerTypesEnabled
-            ? {
-                description: String(
-                  form.get("productDescription") ?? "",
-                ).trim(),
-              }
-            : {}),
-          name: capitalizeProductName(String(form.get("name"))),
-          priceCents: Math.round(price * 100),
-          unit: String(form.get("unit")) as Product["unit"],
-          category: String(form.get("category")) as Product["category"],
-          stock,
-          ...(availabilityEnabled
-            ? {
-                availability,
-                expectedAvailableOn:
-                  availability === "upcoming"
-                    ? String(form.get("expectedAvailableOn") ?? "") || null
-                    : null,
-              }
-            : {}),
-          active: form.get("active") === "on",
-          featured: form.get("featured") === "on",
-        },
-      })
-    ) {
-      setEdit(null);
-      setSaved("Producto guardado.");
+    const latest = data.products.find((item) => item.id === edit.id);
+    const base = latest ? { ...latest, ...edit } : edit;
+    saveLockRef.current = true;
+    try {
+      if (
+        await run({
+          type: "product",
+          ...(pickupHours !== null ? { openingHours: pickupHours } : {}),
+          value: {
+            ...base,
+            ...(sellerTypesEnabled
+              ? {
+                  description: String(
+                    form.get("productDescription") ?? base.description ?? "",
+                  ).trim(),
+                }
+              : latest?.description !== undefined
+                ? { description: latest.description }
+                : {}),
+            name: capitalizeProductName(String(form.get("name"))),
+            priceCents: Math.round(price * 100),
+            unit: String(form.get("unit")) as Product["unit"],
+            category: String(form.get("category")) as Product["category"],
+            stock,
+            ...(availabilityEnabled
+              ? {
+                  availability,
+                  expectedAvailableOn:
+                    availability === "upcoming"
+                      ? String(form.get("expectedAvailableOn") ?? "") || null
+                      : null,
+                }
+              : latest?.availability !== undefined
+                ? {
+                    availability: latest.availability,
+                    expectedAvailableOn: latest.expectedAvailableOn ?? null,
+                  }
+                : {}),
+            active: form.get("active") === "on",
+            featured: form.get("featured") === "on",
+          },
+        })
+      ) {
+        setError("");
+        setEdit(null);
+        setSaved("Producto guardado.");
+      }
+    } finally {
+      saveLockRef.current = false;
     }
   }
   async function addSlot(event: FormEvent<HTMLFormElement>) {
@@ -299,52 +323,117 @@ export function Gestion({
   );
   const completed = ownOrders.filter((o) => o.status === "Completado");
   const ownProducts = data.products.filter((p) => p.farmId === farm.id);
+  const activeProducts = ownProducts.filter((p) => p.active);
   const hiddenProducts = ownProducts.filter((p) => !p.active);
+  const availableCount = activeProducts.filter(
+    (p) => availabilityOf(p) === "available",
+  ).length;
+  const soldOutCount = activeProducts.filter(
+    (p) => availabilityOf(p) === "sold_out",
+  ).length;
+  const upcomingCount = activeProducts.filter(
+    (p) => availabilityOf(p) === "upcoming",
+  ).length;
+  const filteredActiveProducts =
+    productFilter === "all"
+      ? activeProducts
+      : productFilter === "withdrawn"
+        ? []
+        : activeProducts.filter((p) => availabilityOf(p) === productFilter);
   const updateStock = useCallback(
     (id: string, stock: number, expectedStock: number) =>
       run({ type: "product-stock", id, stock, expectedStock }),
     [run],
   );
-  const productCard = (p: Product) => (
-    <article key={p.id}>
-      <Photo
-        src={p.photo === undefined ? p.photoUrl : p.photo}
-        crop={p.photo === null ? [0, 0, 0, 0] : p.crop}
-        label={p.name}
-      />
-      <div>
-        <h3 lang="" translate="no">
-          {p.name}
-        </h3>
-        <p>
-          {euro(p.priceCents)} / {t(p.unit)}
-          {p.active && p.availability === "upcoming" && (
-            <>
-              {" "}
+  async function republishProduct(product: Product) {
+    if (republishLockRef.current || busy) return;
+    republishLockRef.current = true;
+    setRepublishingId(product.id);
+    setError("");
+    try {
+      const latest =
+        data.products.find((item) => item.id === product.id) ?? product;
+      if (await run({ type: "product", value: { ...latest, active: true } })) {
+        setSaved("Producto vuelto a publicar.");
+      }
+    } finally {
+      republishLockRef.current = false;
+      setRepublishingId(null);
+    }
+  }
+  const productCard = (p: Product) => {
+    const status = p.active ? availabilityOf(p) : "withdrawn";
+    return (
+      <article key={p.id}>
+        <Photo
+          src={p.photo === undefined ? p.photoUrl : p.photo}
+          crop={p.photo === null ? [0, 0, 0, 0] : p.crop}
+          label={p.name}
+        />
+        <div>
+          <h3 lang="" translate="no">
+            {p.name}
+          </h3>
+          <p>
+            {euro(p.priceCents)} / {t(p.unit)}
+          </p>
+          <div className="management-product-meta">
+            <span className={`product-status-badge is-${status}`}>
+              {t(p.active ? availabilityLabel(status as "available" | "upcoming" | "sold_out") : "Retirado")}
+            </span>
+            {p.active && p.availability === "upcoming" && (
               <AvailabilityLabel product={p} />
-            </>
+            )}
+          </div>
+          {p.description?.trim() && (
+            <p className="management-product-description" lang="" translate="no">
+              {p.description.trim()}
+            </p>
           )}
-        </p>
-      </div>
-      <div className="management-product-actions">
-        <button
-          className="edit-button"
-          onClick={() => {
-            setError("");
-            setEdit(p);
-          }}
-        >
-          {t("Editar")}
-        </button>
-        {p.active && (
-          <button className="text-button" onClick={() => setWithdraw(p)}>
-            {t("Retirar")}
+        </div>
+        <div className="management-product-actions">
+          <button
+            type="button"
+            className="edit-button"
+            disabled={busy}
+            onClick={() => {
+              setError("");
+              setEdit(p);
+            }}
+          >
+            {t("Editar")}
           </button>
-        )}
-      </div>
-      <ProductStockControl product={p} busy={busy} onSave={updateStock} />
-    </article>
-  );
+          {p.active ? (
+            <button
+              type="button"
+              className="text-button"
+              disabled={busy}
+              onClick={() => {
+                setError("");
+                setWithdraw(p);
+              }}
+            >
+              {t("Retirar")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="text-button"
+              disabled={busy || republishingId === p.id}
+              onClick={() => void republishProduct(p)}
+            >
+              {t(
+                republishingId === p.id
+                  ? "Volviendo a publicar…"
+                  : "Volver a publicar",
+              )}
+            </button>
+          )}
+        </div>
+        <ProductStockControl product={p} busy={busy} onSave={updateStock} />
+      </article>
+    );
+  };
   return (
     <section className="management">
       <p className="subtle">
@@ -501,10 +590,50 @@ export function Gestion({
           <div className="section-heading">
             <h2>{t("Productos")}</h2>
           </div>
-          <div className="producer-products">
-            {ownProducts.filter((p) => p.active).map(productCard)}
-          </div>
-          {!!hiddenProducts.length && (
+          {ownProducts.length > 0 && (
+            <div
+              className="management-product-filters"
+              role="group"
+              aria-label={t("Filtrar productos")}
+            >
+              {(
+                [
+                  ["all", t("Todos"), ownProducts.length],
+                  ["available", t("Disponibles"), availableCount],
+                  ["sold_out", t("Agotados"), soldOutCount],
+                  ["upcoming", t("Próximamente"), upcomingCount],
+                  ["withdrawn", t("Retirados"), hiddenProducts.length],
+                ] as const
+              ).map(([key, label, count]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={productFilter === key}
+                  onClick={() => setProductFilter(key)}
+                >
+                  {label} ({count})
+                </button>
+              ))}
+            </div>
+          )}
+          {productFilter !== "withdrawn" && (
+            <div className="producer-products">
+              {filteredActiveProducts.map(productCard)}
+            </div>
+          )}
+          {productFilter === "withdrawn" && (
+            <div className="producer-products">
+              {hiddenProducts.map(productCard)}
+            </div>
+          )}
+          {ownProducts.length > 0 &&
+            (productFilter === "withdrawn"
+              ? hiddenProducts.length === 0
+              : filteredActiveProducts.length === 0 &&
+                (productFilter !== "all" || hiddenProducts.length === 0)) && (
+              <p className="subtle">{t("No hay productos en este estado.")}</p>
+            )}
+          {productFilter === "all" && !!hiddenProducts.length && (
             <details className="info-panel">
               <summary>
                 {t("Productos ocultos")} ({hiddenProducts.length})
@@ -533,9 +662,17 @@ export function Gestion({
             className="primary"
             disabled={busy}
             onClick={async () => {
-              if (await run({ type: "withdraw-product", id: withdraw.id })) {
-                setWithdraw(null);
-                show("Producto retirado del catálogo.");
+              if (withdrawLockRef.current || busy) return;
+              withdrawLockRef.current = true;
+              try {
+                if (await run({ type: "withdraw-product", id: withdraw.id })) {
+                  setWithdraw(null);
+                  setError("");
+                  setSaved("Producto retirado del catálogo.");
+                  show("Producto retirado del catálogo.");
+                }
+              } finally {
+                withdrawLockRef.current = false;
               }
             }}
           >

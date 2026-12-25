@@ -172,12 +172,46 @@ export function cloudMessage(error: unknown) {
     typeof error === "object" && error !== null && "code" in error
       ? String(error.code)
       : "";
+  const rawMessage =
+    typeof error === "object" && error !== null && "message" in error
+      ? String(error.message ?? "")
+      : "";
   if (code === "23505")
     return "Este registro ya existe. Actualiza la pantalla antes de repetir.";
   if (code === "42501")
     return "Tu cuenta no tiene permiso para realizar esta operación.";
-  if (code === "P0001")
+  if (code === "P0001") {
+    const detail = rawMessage.toLowerCase();
+    if (detail.includes("eusko not accepted") || detail.includes("eusko"))
+      return "Eusko no aceptado por este vendedor.";
+    if (
+      detail.includes("buyer cancellation deadline passed") ||
+      detail.includes("cancellation deadline")
+    )
+      return "El plazo para cancelar esta reserva ya ha pasado.";
+    if (
+      detail.includes("completed reservation cannot be cancelled") ||
+      detail.includes("already completed")
+    )
+      return "Esta reserva ya está completada y no se puede cancelar.";
+    if (detail.includes("cancelled reservation cannot complete"))
+      return "Esta reserva está cancelada y no se puede completar.";
+    if (
+      detail.includes("pickup slot unavailable") ||
+      detail.includes("deadline passed") ||
+      detail.includes("booking window") ||
+      detail.includes("slot has passed") ||
+      detail.includes("past")
+    )
+      return "La franja de recogida ya no está disponible o ha pasado.";
+    if (
+      detail.includes("insufficient stock") ||
+      detail.includes("product unavailable") ||
+      detail.includes("stock")
+    )
+      return "Stock insuficiente o producto no disponible.";
     return "No se ha confirmado la operación. Revisa el stock, el productor y la franja de recogida.";
+  }
   if (error instanceof Error && !("code" in error)) return error.message;
   return "No se pudo completar la operación. Comprueba tu conexión y vuelve a intentarlo.";
 }
@@ -230,6 +264,7 @@ const slotRow = z.object({
 });
 async function loadPickupSlots(api: SupabaseClient) {
   const slots: z.infer<typeof slotRow>[] = [];
+  const seen = new Set<string>();
   for (let offset = 0; ; offset += 500) {
     const response = await api
       .from("uzta_pickup_slots")
@@ -239,21 +274,64 @@ async function loadPickupSlots(api: SupabaseClient) {
       .order("id")
       .range(offset, offset + 499);
     const page = z.array(slotRow).parse(check(response));
-    slots.push(...page);
+    for (const row of page) {
+      if (!seen.has(row.id)) {
+        seen.add(row.id);
+        slots.push(row);
+      }
+    }
     if (page.length < 500) return slots;
+  }
+}
+async function loadProducts(api: SupabaseClient) {
+  const products: z.infer<typeof productRow>[] = [];
+  const seen = new Set<string>();
+  for (let offset = 0; ; offset += 500) {
+    const response = await api
+      .from("uzta_products")
+      .select("*")
+      .order("id")
+      .range(offset, offset + 499);
+    const page = z.array(productRow).parse(check(response));
+    for (const row of page) {
+      if (!seen.has(row.id)) {
+        seen.add(row.id);
+        products.push(row);
+      }
+    }
+    if (page.length < 500) return products;
+  }
+}
+async function loadOrders(api: SupabaseClient) {
+  const orders: any[] = [];
+  const seen = new Set<string>();
+  for (let offset = 0; ; offset += 500) {
+    const response = await api
+      .from("uzta_orders")
+      .select("*,items:uzta_order_items(*)")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + 499);
+    const page = (check(response) ?? []) as any[];
+    for (const row of page) {
+      if (row?.id && !seen.has(row.id)) {
+        seen.add(row.id);
+        orders.push(row);
+      }
+    }
+    if (page.length < 500) return orders;
   }
 }
 export async function loadCloudData(
   user: User | null,
   api: SupabaseClient = user ? cloudClient() : publicCloudClient(),
 ) {
-  const [farmResponse, productResponse, slots] = await Promise.all([
+  const [farmResponse, products, slots] = await Promise.all([
     api.from("uzta_producers").select("*").order("created_at"),
-    api.from("uzta_products").select("*"),
+    loadProducts(api),
     loadPickupSlots(api),
   ]);
   const farms = z.array(producerRow).parse(check(farmResponse));
-  const products = z.array(productRow).parse(check(productResponse));
   const media = Promise.all([
     loadProductPhotos(
       api,
@@ -325,10 +403,7 @@ export async function loadCloudData(
       );
     }
     const [o, f, sf] = await Promise.all([
-      api
-        .from("uzta_orders")
-        .select("*,items:uzta_order_items(*)")
-        .order("created_at", { ascending: false }),
+      loadOrders(api),
       api.from("uzta_favorites").select("product_id").eq("user_id", user.id),
       cloudConfig.sellerFavoritesReady
         ? api
@@ -337,12 +412,16 @@ export async function loadCloudData(
             .eq("user_id", user.id)
         : Promise.resolve({ data: [], error: null }),
     ]);
-    orders = check(o) ?? [];
+    orders = o;
     favorites = check(f) ?? [];
-    data.sellerFavorites = z
-      .array(z.object({ producer_id: uuid }))
-      .parse(check(sf) ?? [])
-      .map((f) => f.producer_id);
+    data.sellerFavorites = [
+      ...new Set(
+        z
+          .array(z.object({ producer_id: uuid }))
+          .parse(check(sf) ?? [])
+          .map((f) => f.producer_id),
+      ),
+    ];
   }
   data.profile = {
     name: profile?.display_name ?? "",
@@ -432,7 +511,7 @@ export async function loadCloudData(
     featured: p.featured ?? true,
     active: p.active && !!farms.find((f) => f.id === p.producer_id)?.active,
   }));
-  data.favorites = favorites.map((f) => f.product_id);
+  data.favorites = [...new Set(favorites.map((f) => f.product_id))];
   data.orders = orders.map((o) => ({
     id: o.id,
     farmId: o.producer_id,
@@ -461,6 +540,12 @@ export async function loadCloudData(
     euskoNotesAccepted: o.eusko_notes_accepted ?? false,
     euskoDigitalAccepted: o.eusko_digital_accepted ?? false,
     status: o.status,
+    ...(typeof o.cancelled_at === "string"
+      ? { cancelledAt: o.cancelled_at }
+      : {}),
+    ...(typeof o.cancelled_by === "string"
+      ? { cancelledBy: o.cancelled_by }
+      : {}),
     example: false,
     lines: o.items.map((l: any) => ({
       productId: l.product_id,

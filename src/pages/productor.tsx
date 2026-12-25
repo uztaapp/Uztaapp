@@ -21,6 +21,7 @@ import { EuskoBadge } from "../components/eusko";
 import { AvailabilityLabel } from "../components/product-availability";
 import { canReserve } from "../lib/availability";
 import { FavoriteButton } from "../components/favorites";
+import { QuantityStepper } from "../components/quantity-stepper";
 import "./productor.css";
 import { t, useLanguage } from "../lib/language";
 import { lazy, Suspense, useRef, useState } from "react";
@@ -31,8 +32,6 @@ import {
   ShoppingBasket,
   Info,
   Clock,
-  Plus,
-  Minus,
   Banknote,
   UserRound,
   Leaf,
@@ -316,18 +315,19 @@ function ProducerProfile({
                           </div>
                         </Link>
                         <div className="product-actions">
-                          <ProductStepper
+                          <QuantityStepper
                             name={name}
                             unit={product.unit}
                             quantity={quantity}
-                            reduce={() =>
+                            labelOutput
+                            onReduce={() =>
                               void run({
                                 type: "quantity",
                                 id: product.id,
                                 delta: -1,
                               })
                             }
-                            increase={() =>
+                            onIncrease={() =>
                               void run({
                                 type: "quantity",
                                 id: product.id,
@@ -539,49 +539,6 @@ function stockLabel(product: Product) {
   });
 }
 
-function ProductStepper({
-  name,
-  unit,
-  quantity,
-  canReduce,
-  canIncrease,
-  reduce,
-  increase,
-}: {
-  name: string;
-  unit: Product["unit"];
-  quantity: number;
-  canReduce: boolean;
-  canIncrease: boolean;
-  reduce: () => void;
-  increase: () => void;
-}) {
-  const label = t("Cantidad de") + " " + name;
-  return (
-    <div className="product-quantity" role="group" aria-label={label}>
-      <button
-        type="button"
-        disabled={!canReduce}
-        aria-label={t("Reducir") + " " + name}
-        onClick={reduce}
-      >
-        <Minus size={16} aria-hidden="true" />
-      </button>
-      <output aria-live="polite" aria-label={label}>
-        {quantity} {t(unit)}
-      </output>
-      <button
-        type="button"
-        disabled={!canIncrease}
-        aria-label={t("Aumentar") + " " + name}
-        onClick={increase}
-      >
-        <Plus size={16} aria-hidden="true" />
-      </button>
-    </div>
-  );
-}
-
 function ProductSheet({
   product,
   farm,
@@ -656,14 +613,15 @@ function ProductSheet({
                 )}
                 <div className="producer-sheet-quantity">
                   <strong>{t("Cantidad")}</strong>
-                  <ProductStepper
+                  <QuantityStepper
                     name={name}
                     unit={product.unit}
                     quantity={quantity}
+                    labelOutput
                     canReduce={!disabled && quantity > 1}
                     canIncrease={!disabled && quantity < available}
-                    reduce={() => setRequested(quantity - 1)}
-                    increase={() => setRequested(quantity + 1)}
+                    onReduce={() => setRequested(quantity - 1)}
+                    onIncrease={() => setRequested(quantity + 1)}
                   />
                 </div>
                 <div className="producer-sheet-context">

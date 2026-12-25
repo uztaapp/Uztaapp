@@ -13,6 +13,7 @@ import {
   emptyCloudData,
   loadCloudData,
   persistCloudCommand,
+  cloudMessage,
 } from "./cloud-data";
 const USER = "00000000-0000-4000-8000-000000000001",
   OTHER = "00000000-0000-4000-8000-000000000002",
@@ -1216,5 +1217,188 @@ it("marks disappeared cart items as priceUnavailable and blocks reserving unveri
   ).rejects.toThrow(/disponibilidad/i);
   expect(f.rpc).not.toHaveBeenCalled();
 });
+
+it("paginates more than 1,000 products and orders in 500-row blocks without duplicates or losses", async () => {
+  const f = fixture();
+  const makeUuid = (prefix: string, n: number) =>
+    `${prefix}-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const allProducts = Array.from({ length: 1120 }, (_, i) => ({
+    id: makeUuid("10000000", i + 1),
+    producer_id: FARM,
+    name: `Producto ${i + 1}`,
+    price_cents: 100 + i,
+    unit: "unidad",
+    category: "Verduras",
+    stock_units: 5,
+    active: true,
+    featured: false,
+  }));
+  const allOrders = Array.from({ length: 1050 }, (_, i) => ({
+    id: makeUuid("20000000", i + 1),
+    producer_id: FARM,
+    customer_id: USER,
+    producer_name: "Mi huerta",
+    created_at: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
+    pickup_starts_at: "2040-01-02T16:00:00Z",
+    pickup_ends_at: "2040-01-02T17:00:00Z",
+    message: "",
+    status: "Pendiente",
+    items: [
+      {
+        product_id: PRODUCT,
+        product_name: "Tomates",
+        unit_price_cents: 280,
+        unit: "kg",
+        quantity: 1,
+      },
+    ],
+  })).reverse();
+  const ranges: { table: string; from: number; to: number }[] = [];
+  const origFrom = f.api.from;
+  const paginatedApi = {
+    ...f.api,
+    from: (table: string) => {
+      if (table !== "uzta_products" && table !== "uzta_orders") {
+        return origFrom(table);
+      }
+      const source = table === "uzta_products" ? allProducts : allOrders;
+      let range: [number, number] | undefined;
+      const builder: any = {
+        select: () => builder,
+        order: () => builder,
+        eq: () => builder,
+        range: (from: number, to: number) => {
+          range = [from, to];
+          ranges.push({ table, from, to });
+          return builder;
+        },
+        then: (resolve: any, reject: any) => {
+          const [from, to] = range ?? [0, source.length - 1];
+          // Inject a boundary duplicate to ensure deduplication across pages.
+          const slice = source.slice(from, to + 1);
+          const data =
+            from > 0 && slice.length > 0 ? [source[from - 1], ...slice.slice(0, -1)] : slice;
+          if (from > 0 && slice.length > 0 && from + slice.length === source.length) {
+            data.push(slice[slice.length - 1]);
+          }
+          return Promise.resolve({ data, error: null }).then(resolve, reject);
+        },
+      };
+      return builder;
+    },
+  } as unknown as SupabaseClient;
+
+  const loaded = await loadCloudData(user, paginatedApi);
+  expect(loaded.data.products).toHaveLength(1120);
+  expect(new Set(loaded.data.products.map((p) => p.id)).size).toBe(1120);
+  expect(loaded.data.orders).toHaveLength(1050);
+  expect(new Set(loaded.data.orders.map((o) => o.id)).size).toBe(1050);
+  expect(loaded.data.orders[0].id).toBe(allOrders[0].id);
+  expect(loaded.data.orders[1049].id).toBe(allOrders[1049].id);
+  expect(ranges.filter((r) => r.table === "uzta_products")).toEqual([
+    { table: "uzta_products", from: 0, to: 499 },
+    { table: "uzta_products", from: 500, to: 999 },
+    { table: "uzta_products", from: 1000, to: 1499 },
+  ]);
+  expect(ranges.filter((r) => r.table === "uzta_orders")).toEqual([
+    { table: "uzta_orders", from: 0, to: 499 },
+    { table: "uzta_orders", from: 500, to: 999 },
+    { table: "uzta_orders", from: 1000, to: 1499 },
+  ]);
+});
+
+it("maps cancelled_at and cancelled_by without inventing historical values", async () => {
+  const f = fixture();
+  f.rows.uzta_orders = [
+    {
+      id: ORDER,
+      producer_id: FARM,
+      customer_id: USER,
+      producer_name: "Mi huerta",
+      created_at: "2026-10-01T10:00:00Z",
+      pickup_starts_at: "2040-01-02T16:00:00Z",
+      pickup_ends_at: "2040-01-02T17:00:00Z",
+      message: "",
+      status: "Cancelado",
+      cancelled_at: "2026-10-02T09:15:00Z",
+      cancelled_by: USER,
+      items: [
+        {
+          product_id: PRODUCT,
+          product_name: "Tomates",
+          unit_price_cents: 280,
+          unit: "kg",
+          quantity: 2,
+        },
+      ],
+    },
+    {
+      id: ORDER2,
+      producer_id: FARM,
+      customer_id: USER,
+      producer_name: "Mi huerta",
+      created_at: "2026-10-01T08:00:00Z",
+      pickup_starts_at: "2040-01-02T16:00:00Z",
+      pickup_ends_at: "2040-01-02T17:00:00Z",
+      message: "",
+      status: "Cancelado",
+      cancelled_at: null,
+      cancelled_by: null,
+      items: [
+        {
+          product_id: PRODUCT,
+          product_name: "Tomates",
+          unit_price_cents: 250,
+          unit: "kg",
+          quantity: 1,
+        },
+      ],
+    },
+  ];
+  const loaded = await loadCloudData(user, f.api);
+  const first = loaded.data.orders.find((o) => o.id === ORDER)!;
+  const second = loaded.data.orders.find((o) => o.id === ORDER2)!;
+  expect(first.cancelledAt).toBe("2026-10-02T09:15:00Z");
+  expect(first.cancelledBy).toBe(USER);
+  expect(second.cancelledAt).toBeUndefined();
+  expect(second.cancelledBy).toBeUndefined();
+});
+
+it("maps known Supabase P0001 errors to specific user-facing messages", () => {
+  expect(
+    cloudMessage({ code: "P0001", message: "Product unavailable" }),
+  ).toBe("Stock insuficiente o producto no disponible.");
+  expect(
+    cloudMessage({ code: "P0001", message: "Insufficient stock for item" }),
+  ).toBe("Stock insuficiente o producto no disponible.");
+  expect(
+    cloudMessage({ code: "P0001", message: "Pickup slot unavailable" }),
+  ).toBe("La franja de recogida ya no está disponible o ha pasado.");
+  expect(
+    cloudMessage({ code: "P0001", message: "Eusko not accepted" }),
+  ).toBe("Eusko no aceptado por este vendedor.");
+  expect(
+    cloudMessage({
+      code: "P0001",
+      message: "Completed reservation cannot be cancelled",
+    }),
+  ).toBe("Esta reserva ya está completada y no se puede cancelar.");
+  expect(
+    cloudMessage({
+      code: "P0001",
+      message: "Cancelled reservation cannot complete",
+    }),
+  ).toBe("Esta reserva está cancelada y no se puede completar.");
+  expect(
+    cloudMessage({
+      code: "P0001",
+      message: "Buyer cancellation deadline passed",
+    }),
+  ).toBe("El plazo para cancelar esta reserva ya ha pasado.");
+  expect(cloudMessage({ code: "P0001", message: "Other error" })).toBe(
+    "No se ha confirmado la operación. Revisa el stock, el productor y la franja de recogida.",
+  );
+});
+
 
 

@@ -1,5 +1,27 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { t } from "../lib/language";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { t, useLanguage } from "../lib/language";
+
+const SEEN_REPLY_PREFIX = "uzta.seenReply.v1:";
+
+function seenReplyKey(userId: string, orderId: string) {
+  return `${SEEN_REPLY_PREFIX}${userId}:${orderId}`;
+}
+
+function hasSeenReply(userId: string, orderId: string, body: string) {
+  try {
+    return localStorage.getItem(seenReplyKey(userId, orderId)) === body;
+  } catch {
+    return true;
+  }
+}
+
+function markReplySeen(userId: string, orderId: string, body: string) {
+  try {
+    localStorage.setItem(seenReplyKey(userId, orderId), body);
+  } catch {
+    // Ignore storage quota or private-browsing errors.
+  }
+}
 
 async function loadReply(orderId: string) {
   const { cloudClient } = await import("../lib/cloud-client");
@@ -15,21 +37,36 @@ async function loadReply(orderId: string) {
 export function OrderReply({
   orderId,
   canReply,
+  userId,
 }: {
   orderId: string;
   canReply: boolean;
+  userId?: string | null;
 }) {
+  useLanguage();
   const [reply, setReply] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [writing, setWriting] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [isNewReply, setIsNewReply] = useState(false);
+  const lockedRef = useRef(false);
 
   useEffect(() => {
     let active = true;
+    setNotice("");
+    setError("");
+    setIsNewReply(false);
     void loadReply(orderId).then(
       (body) => {
-        if (active) setReply(body);
+        if (!active) return;
+        setReply(body);
+        if (!canReply && userId && body) {
+          const unseen = !hasSeenReply(userId, orderId, body);
+          setIsNewReply(unseen);
+          if (unseen) markReplySeen(userId, orderId, body);
+        }
       },
       () => {
         if (active) setError("No se pudo consultar la respuesta.");
@@ -38,26 +75,38 @@ export function OrderReply({
     return () => {
       active = false;
     };
-  }, [orderId]);
+  }, [orderId, canReply, userId]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const body = draft.trim();
-    if (!canReply || saving || !body || reply !== "") return;
+    if (!canReply || lockedRef.current || saving || !body || reply !== "") return;
+    lockedRef.current = true;
     setSaving(true);
     setError("");
+    setNotice("");
     try {
       const { cloudClient } = await import("../lib/cloud-client");
-      const { error } = await cloudClient()
+      const { error: insertError } = await cloudClient()
         .from("uzta_order_replies")
         .insert({ order_id: orderId, body });
-      if (error && error.code !== "23505") throw error;
-      setReply(error ? await loadReply(orderId) : body);
+      if (insertError && insertError.code !== "23505") throw insertError;
+      if (insertError) {
+        const existing = await loadReply(orderId);
+        setReply(existing);
+        setNotice(
+          "Ya existía una respuesta guardada. Se muestra la respuesta actual.",
+        );
+      } else {
+        setReply(body);
+        setNotice("Respuesta enviada.");
+      }
       setDraft("");
       setWriting(false);
     } catch {
       setError("No se pudo enviar la respuesta. Inténtalo de nuevo.");
     } finally {
+      lockedRef.current = false;
       setSaving(false);
     }
   }
@@ -65,29 +114,59 @@ export function OrderReply({
   return (
     <>
       {reply && (
-        <p className="order-message">
-          <strong>{t("Respuesta del productor")}</strong>
+        <p className="order-message order-message--seller">
+          <span className="order-reply-heading">
+            <strong>{t("Respuesta del productor")}</strong>
+            {isNewReply && (
+              <span className="order-reply-badge" role="status">
+                {t("Nueva respuesta")}
+              </span>
+            )}
+          </span>
           <span lang="" translate="no">
             {reply}
           </span>
         </p>
       )}
+      {notice && (
+        <p className="order-reply-notice" role="status">
+          {t(notice)}
+        </p>
+      )}
       {canReply &&
         reply === "" &&
         (writing ? (
-          <form className="uzta-form" onSubmit={submit}>
+          <form className="uzta-form order-reply-form" onSubmit={submit}>
             <label>
               {t("Respuesta al comprador")}
               <textarea
                 required
                 maxLength={1000}
                 value={draft}
+                disabled={saving}
                 onChange={(e) => setDraft(e.target.value)}
               />
             </label>
-            <button className="primary" disabled={saving || !draft.trim()}>
-              {t("Enviar respuesta")}
-            </button>
+            <div className="order-reply-meta">
+              <small>{draft.length} / 1000</small>
+              <small>{t("No se podrá editar después de enviar.")}</small>
+            </div>
+            <div className="order-reply-actions">
+              <button className="primary" disabled={saving || !draft.trim()}>
+                {t("Enviar respuesta")}
+              </button>
+              <button
+                type="button"
+                className="text-button"
+                disabled={saving}
+                onClick={() => {
+                  setWriting(false);
+                  setDraft("");
+                }}
+              >
+                {t("Volver")}
+              </button>
+            </div>
           </form>
         ) : (
           <button

@@ -9,20 +9,67 @@ import {
   readReservationQr,
 } from "../components/reservation-qr";
 import { reservationCode } from "../lib/checkout-receipt";
-import { madridToUtc } from "../lib/cloud-data";
+import {
+  groupOrdersByPickupSlot,
+  orderPickupStartMs,
+} from "../lib/producer-activity";
 import { canManageProducer } from "../lib/producer-approval";
 import cloudConfig from "../../config/uzta-cloud.public.json";
 import { ReservationReview } from "../components/seller-reviews";
 import "./pedidos.css";
 import { t, t as translate, useLanguage } from "../lib/language";
-import { useRef, useState } from "react";
+import { pickupCalendarUrl } from "../lib/pickup-calendar";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Check, ChevronRight, ScanLine } from "lucide-react";
 import { Photo, Modal, euro, useDemo } from "../design";
 import { PickupLocation } from "../components/pickup-location";
 import { pickupDate } from "../lib/pickup-date";
 import { currentLanguage } from "../lib/language";
-import { lineTotal } from "../lib/local-model";
+import { lineTotal, type Order } from "../lib/local-model";
+
+type StatusFilter = "all" | "Pendiente" | "Completado" | "Cancelado";
+type ProducerSort = "recent" | "pickup";
+
+function orderFilterLabel(status: StatusFilter) {
+  if (status === "all") return t("Todos");
+  const lang = currentLanguage();
+  const labels: Record<Exclude<StatusFilter, "all">, Record<string, string>> = {
+    Pendiente: {
+      es: "Pendientes",
+      fr: "En attente",
+      en: "Pending",
+      eu: "Zain",
+    },
+    Completado: {
+      es: "Completados",
+      fr: "Terminées",
+      en: "Completed",
+      eu: "Osatuak",
+    },
+    Cancelado: {
+      es: "Cancelados",
+      fr: "Annulées",
+      en: "Cancelled",
+      eu: "Ezeztatuak",
+    },
+  };
+  return labels[status][lang] ?? labels[status].es;
+}
+
+type ProducerView = "list" | "slots";
+
+function formatCancellationDate(value: string) {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const lang = currentLanguage();
+  return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : lang, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Europe/Madrid",
+  }).format(parsed);
+}
+
 export function Pedidos() {
   useLanguage();
   usePageMeta({ title: t("Mis pedidos") });
@@ -35,10 +82,20 @@ export function Pedidos() {
   const [scanBusy, setScanBusy] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
   const scanInput = useRef<HTMLInputElement>(null);
+  const completeLockRef = useRef(false);
+  const cancelLockRef = useRef(false);
   const [cancelConfirm, setCancelConfirm] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [codeQuery, setCodeQuery] = useState("");
+  const [producerSort, setProducerSort] = useState<ProducerSort>("recent");
+  const [producerView, setProducerView] = useState<ProducerView>("list");
+  const [actionNotice, setActionNotice] = useState("");
   const [requestedTab, setTab] = useState(
     search.vista === "productor" ? "Como productor" : "Compras",
   );
+  useEffect(() => {
+    setTab(search.vista === "productor" ? "Como productor" : "Compras");
+  }, [search.vista]);
   const {
     data,
     run,
@@ -53,12 +110,75 @@ export function Pedidos() {
     mode === "demo" ? !!managedFarmId : canManageProducer(data, managedFarmId);
   const tab = producerAllowed ? requestedTab : "Compras";
   const navigate = useNavigate();
-  const selected = data.orders.find((o) => o.id === search.pedido);
   const visible =
     tab === "Compras"
       ? data.orders.filter((o) => mode === "demo" || o.customerId === userId)
       : data.orders.filter((o) => o.farmId === managedFarmId);
+  const selected = visible.find((o) => o.id === search.pedido);
+  const normalizedQuery = codeQuery.trim().replace(/^#/, "").toUpperCase();
+  const filtered = visible
+    .filter((o) => statusFilter === "all" || o.status === statusFilter)
+    .filter(
+      (o) =>
+        !normalizedQuery ||
+        reservationCode(o.id).includes(normalizedQuery),
+    )
+    .slice()
+    .sort((a, b) => {
+      if (tab === "Como productor" && producerSort === "pickup") {
+        const diff = orderPickupStartMs(a) - orderPickupStartMs(b);
+        if (diff !== 0) return diff;
+        const endDiff = a.pickup.end.localeCompare(b.pickup.end);
+        if (endDiff !== 0) return endDiff;
+        return a.id.localeCompare(b.id);
+      }
+      return 0;
+    });
+  const pickupGroups =
+    tab === "Como productor"
+      ? groupOrdersByPickupSlot(
+          visible.filter(
+            (o) =>
+              !normalizedQuery ||
+              reservationCode(o.id).includes(normalizedQuery),
+          ),
+        )
+      : [];
+  const hasFilters = statusFilter !== "all" || normalizedQuery.length > 0;
   const selectedFarm = data.farms.find((f) => f.id === selected?.farmId);
+  const selectedCalendar =
+    selected &&
+    tab === "Compras" &&
+    !selected.example &&
+    selected.status === "Pendiente"
+      ? pickupCalendarUrl(selected, selectedFarm)
+      : undefined;
+  const buyerDeadlinePassed =
+    selected &&
+    selected.status === "Pendiente" &&
+    !selected.example &&
+    selected.farmId !== managedFarmId
+      ? orderPickupStartMs(selected) <= Date.now()
+      : false;
+  const cancellationDateText =
+    selected?.status === "Cancelado" && selected.cancelledAt
+      ? formatCancellationDate(selected.cancelledAt)
+      : null;
+  const cancelledByLabel =
+    selected?.status === "Cancelado" && selected.cancelledBy
+      ? selected.cancelledBy === selected.customerId
+        ? userId && selected.customerId === userId
+          ? t("Cancelada por ti")
+          : t("Cancelada por el comprador")
+        : managedFarmId &&
+            selected.farmId === managedFarmId &&
+            userId &&
+            selected.cancelledBy === userId
+          ? t("Cancelada por ti")
+          : selected.customerId
+            ? t("Cancelada por el vendedor")
+            : t("Cancelación registrada")
+      : null;
   const pendingReceived = data.orders.filter(
     (o) => o.farmId === managedFarmId && o.status === "Pendiente",
   ).length;
@@ -112,6 +232,7 @@ export function Pedidos() {
   }
   async function finishPickup() {
     if (
+      completeLockRef.current ||
       busy ||
       !selected ||
       tab !== "Como productor" ||
@@ -122,8 +243,16 @@ export function Pedidos() {
       pickupCode.value.trim().toUpperCase() !== reservationCode(selected.id)
     )
       return;
-    if (await run({ type: "complete", id: selected.id }))
-      setPickupCode({ orderId: "", value: "" });
+    completeLockRef.current = true;
+    setActionNotice("");
+    try {
+      if (await run({ type: "complete", id: selected.id })) {
+        setPickupCode({ orderId: "", value: "" });
+        setActionNotice("Entrega confirmada.");
+      }
+    } finally {
+      completeLockRef.current = false;
+    }
   }
   if (mode === "cloud" && !data.sessionActive)
     return (
@@ -154,14 +283,23 @@ export function Pedidos() {
         aria-label={t("Tipo de pedidos")}
       >
         {(producerAllowed ? ["Compras", "Como productor"] : ["Compras"]).map(
-          (t) => (
+          (item) => (
             <button
-              key={t}
+              key={item}
               role="tab"
-              aria-selected={tab === t}
-              onClick={() => setTab(t)}
+              aria-selected={tab === item}
+              onClick={() => {
+                setTab(item);
+                setCancelConfirm(null);
+                void navigate({
+                  to: "/pedidos",
+                  search: {
+                    vista: item === "Como productor" ? "productor" : undefined,
+                  },
+                });
+              }}
             >
-              {translate(t)}
+              {translate(item)}
             </button>
           ),
         )}
@@ -225,6 +363,11 @@ export function Pedidos() {
           <strong>{pendingReceived}</strong>
         </p>
       )}
+      {actionNotice && (
+        <p className="order-action-notice" role="status">
+          {t(actionNotice)}
+        </p>
+      )}
       {search.pedido && !selected && !busy && !storageError && (
         <p role="alert">
           {t(
@@ -232,20 +375,173 @@ export function Pedidos() {
           )}
         </p>
       )}
+      {visible.length > 0 && (
+        <div className="orders-filters">
+          {tab === "Como productor" && (
+            <div
+              className="orders-status-filters"
+              role="group"
+              aria-label={t("Preparación de recogidas")}
+            >
+              <button
+                type="button"
+                aria-pressed={producerView === "list"}
+                className={producerView === "list" ? "active" : undefined}
+                onClick={() => setProducerView("list")}
+              >
+                {t("Lista completa")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={producerView === "slots"}
+                className={producerView === "slots" ? "active" : undefined}
+                onClick={() => setProducerView("slots")}
+              >
+                {t("Por franja")}
+              </button>
+            </div>
+          )}
+          {!(tab === "Como productor" && producerView === "slots") && (
+            <div
+              className="orders-status-filters"
+              role="group"
+              aria-label={t("Filtrar por estado")}
+            >
+              {(["all", "Pendiente", "Completado", "Cancelado"] as const).map(
+                (status) => (
+                  <button
+                    key={status}
+                    type="button"
+                    aria-pressed={statusFilter === status}
+                    className={statusFilter === status ? "active" : undefined}
+                    onClick={() => setStatusFilter(status)}
+                  >
+                    {orderFilterLabel(status)}
+                  </button>
+                ),
+              )}
+            </div>
+          )}
+          <div className="orders-controls-row">
+            <input
+              type="search"
+              className="orders-code-search"
+              aria-label={t("Buscar por código de reserva")}
+              placeholder={t("Buscar por código de reserva")}
+              value={codeQuery}
+              onChange={(event) => setCodeQuery(event.target.value)}
+            />
+            {tab === "Como productor" && producerView === "list" && (
+              <label className="orders-sort">
+                <span>{t("Ordenar por")}</span>
+                <select
+                  value={producerSort}
+                  onChange={(event) =>
+                    setProducerSort(event.target.value as ProducerSort)
+                  }
+                >
+                  <option value="recent">{t("Más recientes")}</option>
+                  <option value="pickup">
+                    {t("Fecha y franja de recogida")}
+                  </option>
+                </select>
+              </label>
+            )}
+          </div>
+        </div>
+      )}
       <div className="orders" role="tabpanel">
-        {visible.map((o) => (
+        {tab === "Como productor" && producerView === "slots" ? (
+          pickupGroups.length > 0 ? (
+            pickupGroups.map((group) => (
+              <section
+                key={group.key}
+                className={`orders-slot-group${group.isDue ? " is-due" : ""}`}
+                aria-label={`${pickupDate(group.date)} · ${group.start}–${group.end}`}
+              >
+                <div className="orders-slot-header">
+                  <h2>
+                    {pickupDate(group.date)} · {group.start} – {group.end}
+                  </h2>
+                  <span className="orders-slot-badge">
+                    {group.isDue
+                      ? t("Recogida en curso")
+                      : t(
+                          group.orders.length === 1
+                            ? "{count} reserva"
+                            : "{count} reservas",
+                          { count: group.orders.length },
+                        )}
+                  </span>
+                </div>
+                {group.orders.map((o) => (
+                  <button
+                    className="order-card"
+                    key={o.id}
+                    onClick={() => {
+                      setActionNotice("");
+                      void navigate({
+                        to: "/pedidos",
+                        search: { pedido: o.id, vista: "productor" },
+                      });
+                    }}
+                  >
+                    <div className="order-top">
+                      <div>
+                        <h2>#{reservationCode(o.id)}</h2>
+                        <small>{euro(lineTotal(o.lines))}</small>
+                      </div>
+                      <span className="status pending">
+                        {translate(o.status)}
+                      </span>
+                    </div>
+                    <p className="order-lines-summary">
+                      {o.lines
+                        .map((l) => `${l.quantity} ${t(l.unit)} ${l.name}`)
+                        .join(", ")}
+                    </p>
+                    {o.message.trim() && (
+                      <p className="received-order-reference" lang="" translate="no">
+                        {o.message.trim()}
+                      </p>
+                    )}
+                  </button>
+                ))}
+              </section>
+            ))
+          ) : (
+            <div className="empty">
+              <h2>
+                {normalizedQuery
+                  ? t("No hay pedidos que coincidan con los filtros.")
+                  : t("No hay recogidas pendientes.")}
+              </h2>
+              {normalizedQuery && (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => setCodeQuery("")}
+                >
+                  {t("Limpiar filtros")}
+                </button>
+              )}
+            </div>
+          )
+        ) : (
+          filtered.map((o) => (
           <button
             className="order-card"
             key={o.id}
-            onClick={() =>
+            onClick={() => {
+              setActionNotice("");
               void navigate({
                 to: "/pedidos",
                 search: {
                   pedido: o.id,
                   vista: tab === "Como productor" ? "productor" : undefined,
                 },
-              })
-            }
+              });
+            }}
           >
             <div className="order-top">
               <Photo
@@ -320,6 +616,13 @@ export function Pedidos() {
               {o.lines.length === 1 ? t("producto") : t("productos")} ·{" "}
               {euro(lineTotal(o.lines))}
             </p>
+            {tab === "Como productor" && (
+              <p className="order-lines-summary">
+                {o.lines
+                  .map((l) => `${l.quantity} ${t(l.unit)} ${l.name}`)
+                  .join(", ")}
+              </p>
+            )}
             <p>
               {t("Recogida:")} {pickupDate(o.pickup.date)} · {o.pickup.start} –{" "}
               {o.pickup.end}
@@ -346,8 +649,29 @@ export function Pedidos() {
                   : t("Reserva local")}
             </small>
           </button>
-        ))}
-        {!visible.length && !busy && !storageError ? (
+          ))
+        )}
+        {!(tab === "Como productor" && producerView === "slots") &&
+        visible.length > 0 &&
+        !filtered.length &&
+        !busy &&
+        !storageError ? (
+          <div className="empty">
+            <h2>{t("No hay pedidos que coincidan con los filtros.")}</h2>
+            {hasFilters && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setStatusFilter("all");
+                  setCodeQuery("");
+                }}
+              >
+                {t("Limpiar filtros")}
+              </button>
+            )}
+          </div>
+        ) : !visible.length && !busy && !storageError ? (
           <div className="empty">
             <h2>{t("No hay pedidos todavía")}</h2>
             <Link to="/">{t("Ver productos")}</Link>
@@ -431,7 +755,8 @@ export function Pedidos() {
                       <span>
                         <strong lang={lang}>{displayName}</strong>
                         <small>
-                          {line.quantity} {t(line.unit)}
+                          {line.quantity} {t(line.unit)} ×{" "}
+                          {euro(line.priceCents)}
                         </small>
                       </span>
                       <strong>{euro(line.priceCents * line.quantity)}</strong>
@@ -452,8 +777,8 @@ export function Pedidos() {
             </p>
           )}
           {selected.message.trim() && (
-            <section>
-              <p className="order-message">
+            <section className="order-thread">
+              <p className="order-message order-message--buyer">
                 <strong>{t("Mensaje del comprador")}</strong>
                 <span lang="" translate="no">
                   {selected.message}
@@ -463,6 +788,7 @@ export function Pedidos() {
                 <OrderReply
                   key={selected.id}
                   orderId={selected.id}
+                  userId={userId}
                   canReply={
                     tab === "Como productor" &&
                     selected.farmId === managedFarmId
@@ -471,6 +797,17 @@ export function Pedidos() {
               )}
             </section>
           )}
+          {selected.status === "Cancelado" &&
+            (cancellationDateText || cancelledByLabel) && (
+              <section className="reservation-cancellation">
+                {cancelledByLabel && <p>{cancelledByLabel}</p>}
+                {cancellationDateText && (
+                  <p>
+                    {t("Cancelada el")} {cancellationDateText}
+                  </p>
+                )}
+              </section>
+            )}
           {selected.example && (
             <p className="subtle">
               {t("Ejemplo ilustrativo, sin reserva real.")}
@@ -480,7 +817,18 @@ export function Pedidos() {
             !selected.example &&
             selected.status === "Pendiente" &&
             (mode === "demo" || selected.customerId === userId) && (
-              <ReservationQr id={selected.id} />
+              <>
+                <ReservationQr id={selected.id} />
+                {selectedCalendar && (
+                  <a
+                    className="receipt-secondary"
+                    href={selectedCalendar}
+                    download="recogida-uzta.ics"
+                  >
+                    {t("Añadir al calendario")}
+                  </a>
+                )}
+              </>
             )}
           {tab === "Como productor" &&
           !selected.example &&
@@ -535,8 +883,19 @@ export function Pedidos() {
                     <button
                       disabled={busy}
                       onClick={async () => {
-                        if (await run({ type: "cancel", id: selected.id }))
-                          setCancelConfirm(null);
+                        if (cancelLockRef.current || busy) return;
+                        cancelLockRef.current = true;
+                        setActionNotice("");
+                        try {
+                          if (await run({ type: "cancel", id: selected.id })) {
+                            setCancelConfirm(null);
+                            setActionNotice(
+                              "Reserva cancelada. Las existencias han sido devueltas.",
+                            );
+                          }
+                        } finally {
+                          cancelLockRef.current = false;
+                        }
                       }}
                     >
                       {t("Confirmar cancelación")}
@@ -549,22 +908,21 @@ export function Pedidos() {
                     </button>
                   </>
                 ) : (
-                  <button
-                    disabled={
-                      busy ||
-                      (selected.farmId !== managedFarmId &&
-                        Date.parse(
-                          selected.pickup.startsAt ??
-                            madridToUtc(
-                              selected.pickup.date,
-                              selected.pickup.start,
-                            ),
-                        ) <= Date.now())
-                    }
-                    onClick={() => setCancelConfirm(selected.id)}
-                  >
-                    {t("Cancelar reserva")}
-                  </button>
+                  <>
+                    <button
+                      disabled={busy || buyerDeadlinePassed}
+                      onClick={() => setCancelConfirm(selected.id)}
+                    >
+                      {t("Cancelar reserva")}
+                    </button>
+                    {buyerDeadlinePassed && (
+                      <p className="cancellation-deadline-note" role="note">
+                        {t(
+                          "El plazo para cancelar esta reserva ya ha pasado porque la franja de recogida ha comenzado.",
+                        )}
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
             )}

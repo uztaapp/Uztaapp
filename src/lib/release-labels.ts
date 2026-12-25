@@ -113,6 +113,26 @@ export const releaseLabels: Record<string, readonly [string, string, string]> =
       "Could not send the reply. Try again.",
       "Ezin izan da erantzuna bidali. Saiatu berriro.",
     ],
+    "Nueva respuesta": [
+      "Nouvelle réponse",
+      "New reply",
+      "Erantzun berria",
+    ],
+    "Respuesta enviada.": [
+      "Réponse envoyée.",
+      "Reply sent.",
+      "Erantzuna bidalita.",
+    ],
+    "Ya existía una respuesta guardada. Se muestra la respuesta actual.": [
+      "Une réponse était déjà enregistrée. Voici la réponse actuelle.",
+      "A reply was already saved. Showing the current reply.",
+      "Erantzun bat gordeta zegoen jada. Uneko erantzuna erakusten da.",
+    ],
+    "No se podrá editar después de enviar.": [
+      "Elle ne pourra plus être modifiée après l’envoi.",
+      "It cannot be edited after sending.",
+      "Ezin izango da bidali ondoren editatu.",
+    ],
     "Comprobando reserva…": [
       "Vérification de la réservation…",
       "Checking reservation…",

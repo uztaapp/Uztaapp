@@ -204,3 +204,14 @@ test("an old new-reservation notice shows the current completed state and useful
   ).toBeNull();
   expect(mocks.read).not.toHaveBeenCalled();
 });
+
+test("reloads unread notifications when returning online or back to the foreground", async () => {
+  render(view());
+  await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(1));
+
+  fireEvent(window, new Event("online"));
+  await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(2));
+
+  fireEvent(document, new Event("visibilitychange"));
+  await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(3));
+});

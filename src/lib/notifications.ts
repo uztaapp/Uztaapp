@@ -39,7 +39,15 @@ export async function loadNotifications(userId: string) {
     .limit(50);
   if (r.error || typeof r.count !== "number")
     throw Error("No se pudieron cargar las notificaciones.");
-  return { rows: z.array(row).parse(r.data), count: r.count };
+  const parsed = z.array(row).parse(r.data);
+  const seen = new Set<string>();
+  const rows = parsed.filter((item) => {
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+  const count = Math.max(rows.length, r.count - (parsed.length - rows.length));
+  return { rows, count };
 }
 export async function readNotification(id: string) {
   const { cloudClient } = await import("./cloud-client");

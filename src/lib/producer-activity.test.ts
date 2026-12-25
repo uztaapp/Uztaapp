@@ -32,6 +32,78 @@ test("collection task requires a real due timestamp; future stock is not deplete
   const result = producerActivity(data, "urki", now);
   expect([...result.collectionDue]).toEqual(["due"]);
   expect(result.depleted).toEqual([]);
+  expect(result.upcomingProducts).toHaveLength(1);
+});
+
+test("groups pending orders by pickup date and slot, highlights due slots, and excludes cancelled/completed/example orders", () => {
+  const data = seedStore();
+  const baseProduct = data.products[0];
+  data.products = [
+    { ...baseProduct, id: "p-avail", farmId: "urki", active: true, stock: 5, availability: "available" },
+    { ...baseProduct, id: "p-sold", farmId: "urki", active: true, stock: 0, availability: "sold_out" },
+    { ...baseProduct, id: "p-up", farmId: "urki", active: true, stock: 0, availability: "upcoming" },
+    { ...baseProduct, id: "p-off", farmId: "urki", active: false, stock: 3, availability: "available" },
+  ];
+  const baseOrder = {
+    ...data.orders[0],
+    farmId: "urki",
+    example: false,
+  };
+  data.orders = [
+    {
+      ...baseOrder,
+      id: "later-1",
+      status: "Pendiente",
+      createdAt: "2026-10-29T09:00:00Z",
+      pickup: { id: "s2", date: "2026-11-01", start: "10:00", end: "11:00", startsAt: "2026-11-01T09:00:00Z" },
+    },
+    {
+      ...baseOrder,
+      id: "due-1",
+      status: "Pendiente",
+      createdAt: "2026-10-29T08:00:00Z",
+      pickup: { id: "s1", date: "2026-10-30", start: "11:00", end: "12:00", startsAt: "2026-10-30T10:00:00Z" },
+    },
+    {
+      ...baseOrder,
+      id: "due-2",
+      status: "Pendiente",
+      createdAt: "2026-10-29T09:00:00Z",
+      pickup: { id: "s1", date: "2026-10-30", start: "11:00", end: "12:00", startsAt: "2026-10-30T10:00:00Z" },
+    },
+    {
+      ...baseOrder,
+      id: "cancelled-1",
+      status: "Cancelado",
+      pickup: { id: "s1", date: "2026-10-30", start: "11:00", end: "12:00", startsAt: "2026-10-30T10:00:00Z" },
+    },
+    {
+      ...baseOrder,
+      id: "completed-1",
+      status: "Completado",
+      pickup: { id: "s2", date: "2026-11-01", start: "10:00", end: "11:00", startsAt: "2026-11-01T09:00:00Z" },
+    },
+    {
+      ...baseOrder,
+      id: "example-1",
+      status: "Pendiente",
+      example: true,
+      pickup: { id: "s2", date: "2026-11-01", start: "10:00", end: "11:00", startsAt: "2026-11-01T09:00:00Z" },
+    },
+  ];
+  const result = producerActivity(data, "urki", now);
+  expect(result.available.map((p) => p.id)).toEqual(["p-avail"]);
+  expect(result.depleted.map((p) => p.id)).toEqual(["p-sold"]);
+  expect(result.upcomingProducts.map((p) => p.id)).toEqual(["p-up"]);
+  expect(result.withdrawn.map((p) => p.id)).toEqual(["p-off"]);
+  expect(result.upcomingPickups).toHaveLength(2);
+  expect(result.upcomingPickups[0].isDue).toBe(true);
+  expect(result.upcomingPickups[0].orders.map((o) => o.id)).toEqual([
+    "due-1",
+    "due-2",
+  ]);
+  expect(result.upcomingPickups[1].isDue).toBe(false);
+  expect(result.upcomingPickups[1].orders.map((o) => o.id)).toEqual(["later-1"]);
 });
 
 test("confirmed markets count only own active attendance and deduplicate recurring dates", () => {

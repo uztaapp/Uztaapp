@@ -2,8 +2,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 40px;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   color: #31552b;
   border: 0;
   border-radius: 50%;
@@ -34,6 +34,25 @@
 .favorite-row small {
   display: block;
 }
+.favorite-status {
+  display: inline-flex;
+  width: fit-content;
+  margin-top: 2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.favorite-status.is-sold_out {
+  background: #fbf1ed;
+  color: #9e3e24;
+  border: 1px solid #e6c4b7;
+}
+.favorite-status.is-upcoming {
+  background: #edf3ff;
+  color: #24578f;
+  border: 1px solid #c9dbf7;
+}
 .favorite-card-wrap {
   position: relative;
 }
@@ -47,6 +66,9 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.my-favorites .segmented button {
+  min-height: 44px;
 }
 .producer-products .product-actions {
   display: flex;

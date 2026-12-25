@@ -22,11 +22,12 @@ import {
 } from "../lib/explore";
 import { sellerPosition } from "../lib/sellers";
 import { FavoriteButton } from "../components/favorites";
+import { QuantityStepper } from "../components/quantity-stepper";
 import "./inicio.css";
 import { t, useLanguage } from "../lib/language";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { MapPin, ChevronDown, Minus, Plus, Search } from "lucide-react";
+import { MapPin, ChevronDown, Search } from "lucide-react";
 import { Photo, euro, useDemo } from "../design";
 import { distanceLabel } from "../lib/nearby";
 function searchable(value: string) {
@@ -429,53 +430,37 @@ export function Inicio() {
                             className="home-result-favorite"
                           />
                           {(reservable || quantity > 0) && (
-                            <div
+                            <QuantityStepper
+                              name={name}
+                              quantity={quantity}
+                              collapseWhenZero
                               className="home-quantity"
-                              role="group"
-                              aria-label={t("Cantidad de") + " " + name}
-                            >
-                              {quantity > 0 && (
-                                <>
-                                  <button
-                                    type="button"
-                                    className="home-add home-reduce"
-                                    aria-label={t("Reducir") + " " + name}
-                                    disabled={quantityDisabled}
-                                    onClick={() =>
-                                      void run({
-                                        type: "quantity",
-                                        id: product.id,
-                                        delta: -1,
-                                      })
-                                    }
-                                  >
-                                    <Minus size={17} aria-hidden="true" />
-                                  </button>
-                                  <output>{quantity}</output>
-                                </>
-                              )}
-                              <button
-                                type="button"
-                                className="home-add home-increase"
-                                aria-label={t("Añadir {product} a la cesta", {
-                                  product: name,
-                                })}
-                                disabled={
-                                  quantityDisabled ||
-                                  !reservable ||
-                                  quantity >= product.stock
-                                }
-                                onClick={() =>
-                                  void run({
-                                    type: "quantity",
-                                    id: product.id,
-                                    delta: 1,
-                                  })
-                                }
-                              >
-                                <Plus size={17} aria-hidden="true" />
-                              </button>
-                            </div>
+                              reduceClassName="home-add home-reduce"
+                              increaseClassName="home-add home-increase"
+                              increaseLabel={t("Añadir {product} a la cesta", {
+                                product: name,
+                              })}
+                              canReduce={!quantityDisabled}
+                              canIncrease={
+                                !quantityDisabled &&
+                                reservable &&
+                                quantity < product.stock
+                              }
+                              onReduce={() =>
+                                void run({
+                                  type: "quantity",
+                                  id: product.id,
+                                  delta: -1,
+                                })
+                              }
+                              onIncrease={() =>
+                                void run({
+                                  type: "quantity",
+                                  id: product.id,
+                                  delta: 1,
+                                })
+                              }
+                            />
                           )}
                         </div>
                       </article>
