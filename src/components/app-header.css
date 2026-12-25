@@ -71,8 +71,8 @@ html {
   display: inline-flex;
   min-height: 38px;
   min-width: 53px;
-  flex: 0 0 53px;
-  width: 53px;
+  flex: 0 0 auto;
+  width: auto;
   align-items: center;
   justify-content: center;
   gap: 5px;

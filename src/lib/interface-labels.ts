@@ -7,6 +7,16 @@ export const interfaceLabels: Record<
     "Interface language",
     "Interfazearen hizkuntza",
   ],
+  "Tamaño del texto": [
+    "Taille du texte",
+    "Text size",
+    "Testuaren tamaina",
+  ],
+  "Tamaño de texto {size} ({percent} %)": [
+    "Taille de texte {size} ({percent} %)",
+    "Text size {size} ({percent}%)",
+    "Testuaren tamaina: {size} (%{percent})",
+  ],
   Automático: ["Automatique", "Automatic", "Automatikoa"],
   "Demostración · Datos de ejemplo separados de tu cuenta": [
     "Démo · Données d’exemple séparées de votre compte",

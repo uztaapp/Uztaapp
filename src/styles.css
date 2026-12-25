@@ -9,6 +9,16 @@
   --redesign-serif: Georgia, "Times New Roman", serif;
   --redesign-muted: #5b675e;
   --redesign-nav-height: calc(70px + env(safe-area-inset-bottom));
+  --uzta-text-scale: 1;
+}
+:root[data-text-size="m"] {
+  --uzta-text-scale: 1.1;
+}
+:root[data-text-size="xl"] {
+  --uzta-text-scale: 1.2;
+}
+html {
+  font-size: calc(100% * var(--uzta-text-scale, 1));
 }
 @theme {
   --color-primary: #3d582d;

@@ -6,6 +6,38 @@ import { Readable } from "node:stream";
 import { createIdentification } from "./server/product-identification.mjs";
 export default defineConfig({
   plugins: [
+    {
+      name: "uzta-text-scale-css",
+      enforce: "pre",
+      transform(code, id) {
+        const cleanId = id.split("?")[0].replaceAll("\\", "/");
+        if (
+          !cleanId.includes("/src/") ||
+          !cleanId.endsWith(".css") ||
+          cleanId.endsWith("/src/fonts.css")
+        ) {
+          return null;
+        }
+        const transformed = code.replace(
+          /(\/\*[\s\S]*?\*\/)|((?:^|[;{\s])(font-size|font)\s*:\s*([^;{}]+))/g,
+          (match, comment, decl, prop, value) => {
+            if (comment || !decl || value.includes("--uzta-text-scale")) {
+              return match;
+            }
+            const scaled = value.replace(
+              /(?<![\w-])(\d+(?:\.\d+)?)px\b/g,
+              (px: string, num: string) =>
+                Number(num) === 0
+                  ? px
+                  : `calc(${px} * var(--uzta-text-scale, 1))`,
+            );
+            if (scaled === value) return match;
+            return decl.slice(0, decl.length - value.length) + scaled;
+          },
+        );
+        return transformed === code ? null : { code: transformed, map: null };
+      },
+    },
     react(),
     tailwindcss(),
     {

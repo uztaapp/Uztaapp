@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   Settings,
   Languages,
+  Type,
   Heart,
   Package,
   CalendarDays,
@@ -39,6 +40,7 @@ import {
   LogOut,
   ChevronRight,
 } from "lucide-react";
+import { setTextSize, textSizes, useTextSize } from "../lib/text-size";
 import { Modal, useDemo } from "../design";
 import { euro, futureSlot, lineTotal, profileSchema } from "../lib/local-model";
 import { pickupDate } from "../lib/pickup-date";
@@ -48,6 +50,7 @@ import { UsageGuide } from "../components/usage-guide";
 import { currentLanguage } from "../lib/language";
 export function Perfil() {
   useLanguage();
+  const textSize = useTextSize();
   const {
     data,
     run,
@@ -339,6 +342,44 @@ export function Perfil() {
         </div>
         <NotificationBell row />
       </div>
+      <section
+        className="profile-text-size"
+        aria-labelledby="profile-text-size-title"
+      >
+        <div className="profile-text-size-header">
+          <Type aria-hidden="true" />
+          <h2 id="profile-text-size-title">{t("Tamaño del texto")}</h2>
+          <span className="profile-count">
+            {textSizes.find((option) => option.code === textSize)?.percent ??
+              100}{" "}
+            %
+          </span>
+        </div>
+        <div
+          className="profile-text-size-options"
+          role="group"
+          aria-label={t("Tamaño del texto")}
+        >
+          {textSizes.map((option) => {
+            const selected = textSize === option.code;
+            return (
+              <button
+                key={option.code}
+                type="button"
+                aria-pressed={selected}
+                aria-label={t("Tamaño de texto {size} ({percent} %)", {
+                  size: option.label,
+                  percent: option.percent,
+                })}
+                onClick={() => setTextSize(option.code)}
+              >
+                <strong>{option.label}</strong>
+                <span>{option.percent} %</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
       <SalesLinks />
       {!producerAllowed && <ProducerApplication />}
       {data.producerAccess?.admin && (
