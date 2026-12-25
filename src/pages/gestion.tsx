@@ -16,7 +16,6 @@ import {
   Suspense,
   useState,
   useCallback,
-  useRef,
   useEffect,
   type FormEvent,
 } from "react";
@@ -86,14 +85,10 @@ export function Gestion({
   const [coverPending, setCoverPending] = useState(false);
   const [photoPending, setPhotoPending] = useState(false);
   const [recognitionFile, setRecognitionFile] = useState<File | null>(null);
-  const editedName = useRef(false);
-  const editedCategory = useRef(false);
   const editId = edit?.id;
   useEffect(() => {
     setRecognitionFile(null);
     setPickupHours(null);
-    editedName.current = false;
-    editedCategory.current = false;
   }, [editId]);
   const applyRecognition = useCallback(
     (value: ProductSuggestion) => {
@@ -101,10 +96,8 @@ export function Gestion({
         current?.id === editId && current
           ? {
               ...current,
-              name: editedName.current ? current.name : value.name,
-              category: editedCategory.current
-                ? current.category
-                : value.category,
+              name: value.name,
+              category: value.category,
             }
           : current,
       );
@@ -703,7 +696,6 @@ export function Gestion({
                       maxLength={100}
                       value={edit.name}
                       onChange={(e) => {
-                        editedName.current = true;
                         setEdit({ ...edit, name: e.target.value });
                       }}
                     />
@@ -730,7 +722,6 @@ export function Gestion({
                             type="button"
                             aria-pressed={edit.category === category}
                             onClick={() => {
-                              editedCategory.current = true;
                               setEdit({ ...edit, category });
                             }}
                           >
@@ -743,7 +734,6 @@ export function Gestion({
                         name="category"
                         value={edit.category}
                         onChange={(event) => {
-                          editedCategory.current = true;
                           setEdit({
                             ...edit,
                             category: event.target.value as Product["category"],

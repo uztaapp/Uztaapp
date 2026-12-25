@@ -10,11 +10,16 @@ import {
   locateBuyer,
   nearbyLocality,
   selectBuyerLocality,
+  clearBuyerLocation,
   localityMatches,
 } from "../lib/buyer-location";
 import { AvailabilityLabel } from "../components/product-availability";
 import { canReserve } from "../lib/availability";
-import { exploreEntries } from "../lib/explore";
+import {
+  entryDistanceKm,
+  exploreEntries,
+  sortExploreEntries,
+} from "../lib/explore";
 import { sellerPosition } from "../lib/sellers";
 import { FavoriteButton } from "../components/favorites";
 import "./inicio.css";
@@ -23,7 +28,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { MapPin, ChevronDown, Minus, Plus, Search } from "lucide-react";
 import { Photo, euro, useDemo } from "../design";
-import { distanceLabel, distanceKm } from "../lib/nearby";
+import { distanceLabel } from "../lib/nearby";
 function searchable(value: string) {
   return value
     .normalize("NFD")
@@ -63,7 +68,7 @@ export function Inicio() {
     (buyerLocation.status === "pending"
       ? t("Obteniendo ubicación…")
       : nearbyTown || (center ? t("Ubicación actual") : t("Elegir zona")));
-  const entries = exploreEntries(
+  const filteredEntries = exploreEntries(
     publicFarms,
     data.products,
     "",
@@ -72,26 +77,44 @@ export function Inicio() {
     radius,
     "",
     false,
-  )
-    .filter(
-      ({ farm }) =>
-        !manualLocality ||
-        center ||
-        localityMatches(farm.location, manualLocality),
-    )
-    .map(({ farm, products }) => ({
-      farm,
-      products,
-      distance:
-        center && farm.position ? distanceKm(center, farm.position) : Infinity,
-    }))
-    .sort((a, b) => a.distance - b.distance);
-  const visible = entries.flatMap(({ farm, products }) =>
-    products.map((product) => ({ product, farm })),
+  ).filter(
+    ({ farm }) =>
+      !manualLocality ||
+      center ||
+      localityMatches(farm.location, manualLocality),
   );
+  const entries = sortExploreEntries(filteredEntries, center, "nearest");
+  const visible = entries
+    .flatMap(({ farm, products }) => {
+      const distance = entryDistanceKm(farm, center);
+      return products.map((product) => ({
+        product,
+        farm,
+        available: canReserve(product),
+        distance,
+      }));
+    })
+    .sort((a, b) => {
+      const availabilityDiff = Number(b.available) - Number(a.available);
+      if (availabilityDiff !== 0) return availabilityDiff;
+      if (a.distance !== b.distance) return a.distance - b.distance;
+      return (
+        a.farm.name.localeCompare(b.farm.name, undefined, {
+          sensitivity: "base",
+        }) ||
+        a.product.name.localeCompare(b.product.name, undefined, {
+          sensitivity: "base",
+        }) ||
+        a.product.id.localeCompare(b.product.id)
+      );
+    });
 
   function changeLocality(value: string) {
     setLocalityInput(value);
+    if (!value.trim()) {
+      clearBuyerLocation();
+      return;
+    }
     const match = localities.find(
       ({ location, position }) =>
         position &&
@@ -191,7 +214,8 @@ export function Inicio() {
             type="button"
             className="text-button"
             onClick={() => {
-              changeLocality("");
+              setLocalityInput("");
+              clearBuyerLocation();
               setRadius(0);
               setLocationOpen(false);
             }}
@@ -382,6 +406,14 @@ export function Inicio() {
                               language={farm.nameLanguage}
                             />
                           </Link>
+                          <small className="home-result-location">
+                            <OriginalText text={farm.location} />
+                            {center && distanceLabel(center, farm.position)
+                              ? ` · ${distanceLabel(center, farm.position)}`
+                              : !center && farm.distance
+                                ? ` · ${farm.distance}`
+                                : ""}
+                          </small>
                           {!reservable && (
                             <AvailabilityLabel product={product} />
                           )}

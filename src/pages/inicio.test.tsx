@@ -203,3 +203,144 @@ test("Inicio shows producers first and searches product and producer names local
     within(sections[0]).getByRole("heading", { name: "Tienda registrada" }),
   ).toBeInTheDocument();
 });
+
+test("Inicio shows available nearest products first with locality and never invents missing distances", async () => {
+  const { clearBuyerLocation, selectBuyerLocality } =
+    await import("../lib/buyer-location");
+  selectBuyerLocality("Bayona", { lat: 43.49, lng: -1.47 });
+  try {
+    const data = emptyCloudData();
+    data.farms = [
+      {
+        id: "far",
+        catalogVisible: true,
+        name: "Finca Lejana",
+        location: "Pau",
+        description: "",
+        ecological: false,
+        distance: "",
+        position: { lat: 43.3, lng: -0.37 },
+        slots: [],
+      },
+      {
+        id: "near",
+        catalogVisible: true,
+        name: "Finca Cercana",
+        location: "Bayona",
+        description: "",
+        ecological: false,
+        distance: "",
+        position: { lat: 43.495, lng: -1.475 },
+        slots: [],
+      },
+      {
+        id: "nocoords",
+        catalogVisible: true,
+        name: "Finca Sin Mapa",
+        location: "Biarritz",
+        description: "",
+        ecological: false,
+        distance: "",
+        position: null,
+        slots: [],
+      },
+    ];
+    data.products = [
+      {
+        id: "p-sold",
+        farmId: "near",
+        name: "Fresas agotadas",
+        priceCents: 400,
+        unit: "kg",
+        stock: 0,
+        active: true,
+        catalogVisible: true,
+        featured: false,
+        category: "Frutas",
+        crop: [0, 0, 0, 0],
+      },
+      {
+        id: "p-far",
+        farmId: "far",
+        name: "Miel lejana",
+        priceCents: 700,
+        unit: "unidad",
+        stock: 5,
+        active: true,
+        catalogVisible: true,
+        featured: false,
+        category: "Miel",
+        crop: [0, 0, 0, 0],
+      },
+      {
+        id: "p-near",
+        farmId: "near",
+        name: "Lechuga cercana",
+        priceCents: 200,
+        unit: "unidad",
+        stock: 5,
+        active: true,
+        catalogVisible: true,
+        featured: false,
+        category: "Verduras",
+        crop: [0, 0, 0, 0],
+      },
+      {
+        id: "p-nocoords",
+        farmId: "nocoords",
+        name: "Pan sin mapa",
+        priceCents: 350,
+        unit: "unidad",
+        stock: 3,
+        active: true,
+        catalogVisible: true,
+        featured: false,
+        category: "Pan",
+        crop: [0, 0, 0, 0],
+      },
+    ];
+    render(
+      <AppContext.Provider
+        value={
+          {
+            data,
+            mode: "cloud",
+            busy: false,
+            storageError: "",
+            run: vi.fn(),
+            show: vi.fn(),
+          } as unknown as AppContextValue
+        }
+      >
+        <Inicio />
+      </AppContext.Provider>,
+    );
+    const productsRegion = screen
+      .getAllByRole("region")
+      .find(
+        (region) => region.getAttribute("aria-labelledby") === "home-products-title",
+      )!;
+    const headings = within(productsRegion)
+      .getAllByRole("heading")
+      .filter((h) => h.tagName === "H3")
+      .map((h) => h.textContent);
+    expect(headings).toEqual([
+      "Lechuga cercana",
+      "Miel lejana",
+      "Pan sin mapa",
+      "Fresas agotadas",
+    ]);
+    const nearCard = within(productsRegion)
+      .getByRole("heading", { name: "Lechuga cercana" })
+      .closest("article")!;
+    expect(nearCard).toHaveTextContent(/Bayona.*km/);
+    const noCoordsCard = within(productsRegion)
+      .getByRole("heading", { name: "Pan sin mapa" })
+      .closest("article")!;
+    expect(noCoordsCard).toHaveTextContent("Biarritz");
+    expect(noCoordsCard).not.toHaveTextContent(/\dkm|km$/);
+  } finally {
+    clearBuyerLocation();
+  }
+});
+

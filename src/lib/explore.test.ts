@@ -127,3 +127,49 @@ test("seller privacy, category, locality, distance and stock filters compose", (
     exploreEntries(data.farms, sold, "", "", null, 0, "private", false),
   ).toHaveLength(1);
 });
+
+test("sortExploreEntries puts available nearest first, keeps missing coordinates last, and supports name sort", async () => {
+  const { sortExploreEntries } = await import("./explore");
+  const data = seedStore();
+  const baseFarm = data.farms[0];
+  const baseProduct = data.products[0];
+  const makeEntry = (
+    id: string,
+    name: string,
+    position: { lat: number; lng: number } | null,
+    stock: number,
+  ) => ({
+    farm: { ...baseFarm, id, name, position },
+    products: [{ ...baseProduct, id: `p-${id}`, farmId: id, stock }],
+  });
+  const far = makeEntry("far", "Zorro", { lat: 43.8, lng: -1.46 }, 4);
+  const nearSoldOut = makeEntry("sold", "Agotada", { lat: 43.451, lng: -1.46 }, 0);
+  const near = makeEntry("near", "Cerca", { lat: 43.452, lng: -1.46 }, 2);
+  const noCoords = makeEntry("nocoords", "Alfa", null, 3);
+  const tieB = makeEntry("b", "Misma", { lat: 43.452, lng: -1.46 }, 2);
+  const input = [far, nearSoldOut, noCoords, tieB, near];
+  const snapshot = input.map((e) => e.farm.id);
+  const sorted = sortExploreEntries(
+    input,
+    { lat: 43.45, lng: -1.46 },
+    "nearest",
+  );
+  expect(sorted.map((e) => e.farm.id)).toEqual([
+    "near",
+    "b",
+    "far",
+    "nocoords",
+    "sold",
+  ]);
+  expect(input.map((e) => e.farm.id)).toEqual(snapshot);
+
+  const byName = sortExploreEntries(input, { lat: 43.45, lng: -1.46 }, "name");
+  expect(byName.map((e) => e.farm.id)).toEqual([
+    "sold",
+    "nocoords",
+    "near",
+    "b",
+    "far",
+  ]);
+});
+

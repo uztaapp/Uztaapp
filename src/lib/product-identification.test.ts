@@ -1,21 +1,29 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { identifyProduct } from "./product-identification";
+import {
+  identifyProduct,
+  ProductIdentificationError,
+} from "./product-identification";
 import { setLanguage } from "./language";
+
 const auth = vi.hoisted(() => vi.fn());
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("./cloud-client", () => ({
   cloudClient: () => ({ auth: { getSession: auth }, functions: { invoke } }),
 }));
+
 const photo = "data:image/jpeg;base64,cGl4ZWxz";
 const result = {
   name: "Tomates",
   category: "Verduras",
   confidence: 0.9,
 };
+
 afterEach(() => {
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
   setLanguage("es");
 });
+
 test("calls the authenticated Supabase function with only the optimized photo, store and language", async () => {
   auth.mockResolvedValue({
     data: { session: { access_token: "test-session" } },
@@ -30,20 +38,31 @@ test("calls the authenticated Supabase function with only the optimized photo, s
     body: { photo, farmId: "farm", language: "fr" },
   });
 });
-test("no session prevents any invocation", async () => {
+
+test("no session prevents any invocation and reports auth error", async () => {
   auth.mockResolvedValue({ data: { session: null } });
   await expect(
     identifyProduct(photo, "farm", new AbortController().signal),
-  ).rejects.toThrow("Inicia sesión");
+  ).rejects.toMatchObject({
+    kind: "auth",
+    message: expect.stringContaining("Inicia sesión"),
+  });
   expect(invoke).not.toHaveBeenCalled();
 });
-test("missing secret and uncertain recognition preserve manual fallback", async () => {
+
+test("differentiates HTTP error statuses cleanly", async () => {
   auth.mockResolvedValue({
     data: { session: { access_token: "test-session" } },
   });
-  for (const [status, message] of [
-    [503, "no está configurada"],
-    [422, "suficiente claridad"],
+  for (const [status, kind, text] of [
+    [401, "auth", "Inicia sesión"],
+    [408, "timeout", "tardó demasiado"],
+    [504, "timeout", "tardó demasiado"],
+    [429, "rate_limit", "demasiados análisis"],
+    [503, "unconfigured", "no está configurada"],
+    [422, "uncertain", "suficiente claridad"],
+    [500, "service", "no respondió correctamente"],
+    [502, "service", "no respondió correctamente"],
   ] as const) {
     invoke.mockResolvedValue({
       data: null,
@@ -51,17 +70,71 @@ test("missing secret and uncertain recognition preserve manual fallback", async 
     });
     await expect(
       identifyProduct(photo, "farm", new AbortController().signal),
-    ).rejects.toThrow(message);
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof ProductIdentificationError &&
+        err.kind === kind &&
+        err.status === status &&
+        err.message.includes(text),
+    );
   }
 });
-test("rejects injected price or stock in responses", async () => {
+
+test("distinguishes timeout abort and network failures", async () => {
   auth.mockResolvedValue({
     data: { session: { access_token: "test-session" } },
   });
-  for (const extra of [{ price: 3 }, { stock: 12 }]) {
-    invoke.mockResolvedValue({ data: { ...result, ...extra }, error: null });
+
+  const aborted = new AbortController();
+  aborted.abort();
+  await expect(
+    identifyProduct(photo, "farm", aborted.signal),
+  ).rejects.toMatchObject({ kind: "timeout" });
+
+  invoke.mockRejectedValueOnce(new DOMException("aborted", "AbortError"));
+  await expect(
+    identifyProduct(photo, "farm", new AbortController().signal),
+  ).rejects.toMatchObject({ kind: "timeout" });
+
+  invoke.mockResolvedValueOnce({
+    data: null,
+    error: { name: "FunctionsFetchError", message: "Failed to fetch" },
+  });
+  await expect(
+    identifyProduct(photo, "farm", new AbortController().signal),
+  ).rejects.toMatchObject({ kind: "network" });
+
+  invoke.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await expect(
+    identifyProduct(photo, "farm", new AbortController().signal),
+  ).rejects.toMatchObject({ kind: "network" });
+
+  vi.stubGlobal("navigator", { onLine: false });
+  await expect(
+    identifyProduct(photo, "farm", new AbortController().signal),
+  ).rejects.toMatchObject({ kind: "network" });
+});
+
+test("distinguishes empty responses from invalid or incomplete responses", async () => {
+  auth.mockResolvedValue({
+    data: { session: { access_token: "test-session" } },
+  });
+  for (const empty of [null, undefined, "", "   ", {}]) {
+    invoke.mockResolvedValueOnce({ data: empty, error: null });
     await expect(
       identifyProduct(photo, "farm", new AbortController().signal),
-    ).rejects.toThrow("manualmente");
+    ).rejects.toMatchObject({ kind: "empty" });
+  }
+  for (const bad of [
+    { name: "Tomates" },
+    { name: "Tomates", category: "Verduras", confidence: 0.2 },
+    { ...result, price: 3 },
+    { ...result, stock: 12 },
+    { ...result, availability: "available" },
+  ]) {
+    invoke.mockResolvedValueOnce({ data: bad, error: null });
+    await expect(
+      identifyProduct(photo, "farm", new AbortController().signal),
+    ).rejects.toMatchObject({ kind: "invalid" });
   }
 });

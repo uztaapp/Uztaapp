@@ -648,4 +648,7 @@ export const extraLabels: Record<string, readonly [string, string, string]> = {
     "Your products, favourites and reservations are saved in your UZTA account.",
     "Zure produktuak, gogokoak eta erreserbak zure UZTA kontuan gordetzen dira.",
   ],
+  "Ordenar por": ["Trier par", "Sort by", "Ordenatu honen arabera"],
+  "Más cercanos": ["Les plus proches", "Nearest", "Hurbilenak"],
+  "Nombre (A–Z)": ["Nom (A–Z)", "Name (A–Z)", "Izena (A–Z)"],
 };

@@ -5,9 +5,49 @@ import {
   type AvailabilityFilter,
 } from "./availability";
 import type { Farm, Product } from "./local-model";
-import { publicPosition, withinRadius, type Position } from "./nearby";
+import { distanceKm, publicPosition, withinRadius, type Position } from "./nearby";
 import { sellerPosition, type SellerType } from "./sellers";
 export type ExploreEntry = { farm: Farm; products: Product[] };
+export type ExploreSort = "nearest" | "name";
+
+export function entryDistanceKm(
+  farm: Pick<Farm, "position" | "sellerType">,
+  center: Position | null,
+) {
+  const position = center ? sellerPosition(farm.position, farm.sellerType) : null;
+  const safeCenter = center ? publicPosition(center) : null;
+  if (!safeCenter || !position) return Number.POSITIVE_INFINITY;
+  return distanceKm(safeCenter, position);
+}
+
+function compareText(a: string, b: string) {
+  return a.localeCompare(b, undefined, { sensitivity: "base" });
+}
+
+export function sortExploreEntries(
+  entries: ExploreEntry[],
+  center: Position | null,
+  sort: ExploreSort = "nearest",
+): ExploreEntry[] {
+  return entries
+    .map((entry) => ({
+      entry,
+      available: entry.products.some(canReserve),
+      distance: entryDistanceKm(entry.farm, center),
+    }))
+    .sort((a, b) => {
+      if (sort === "nearest") {
+        const availabilityDiff = Number(b.available) - Number(a.available);
+        if (availabilityDiff !== 0) return availabilityDiff;
+        if (a.distance !== b.distance) return a.distance - b.distance;
+      }
+      return (
+        compareText(a.entry.farm.name, b.entry.farm.name) ||
+        a.entry.farm.id.localeCompare(b.entry.farm.id)
+      );
+    })
+    .map(({ entry }) => entry);
+}
 export function exploreEntries(
   farms: Farm[],
   products: Product[],

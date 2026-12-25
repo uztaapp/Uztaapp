@@ -68,4 +68,61 @@ export const productIdentificationLabels: Record<
       "Could not analyze the photo. Try again or enter the product manually.",
       "Ezin izan da argazkia aztertu. Saiatu berriro edo osatu produktua eskuz.",
     ],
+  "La IA no devolvió sugerencias para esta foto. Puedes reintentar o completar el producto manualmente.":
+    [
+      "L’IA n’a renvoyé aucune suggestion pour cette photo. Réessayez ou saisissez le produit manuellement.",
+      "AI returned no suggestions for this photo. Retry or enter the product manually.",
+      "AAk ez du argazki honetarako iradokizunik itzuli. Saiatu berriro edo osatu produktua eskuz.",
+    ],
+  "La respuesta de la IA llegó incompleta o no válida. Puedes reintentar o completar el producto manualmente.":
+    [
+      "La réponse de l’IA est incomplète ou non valide. Réessayez ou saisissez le produit manuellement.",
+      "The AI response was incomplete or invalid. Retry or enter the product manually.",
+      "AAren erantzuna osatu gabea edo baliogabea da. Saiatu berriro edo osatu produktua eskuz.",
+    ],
+  "Sin conexión con el servicio de IA. Revisa tu red, reintenta o completa el producto manualmente.":
+    [
+      "Connexion impossible au service d’IA. Vérifiez votre réseau, réessayez ou saisissez le produit manuellement.",
+      "No connection to the AI service. Check your network, retry, or enter the product manually.",
+      "Ez dago konexiorik AA zerbitzuarekin. Egiaztatu sarea, saiatu berriro edo osatu produktua eskuz.",
+    ],
+  "El análisis tardó demasiado. Puedes reintentar o completar el producto manualmente.":
+    [
+      "L’analyse a pris trop de temps. Réessayez ou saisissez le produit manuellement.",
+      "Analysis took too long. Retry or enter the product manually.",
+      "Azterketak denbora gehiegi behar izan du. Saiatu berriro edo osatu produktua eskuz.",
+    ],
+  "Se hicieron demasiados análisis seguidos. Espera un minuto y reintenta o completa el producto manualmente.":
+    [
+      "Trop d’analyses consécutives. Attendez une minute puis réessayez, ou saisissez le produit manuellement.",
+      "Too many analyses in a row. Wait a minute and retry, or enter the product manually.",
+      "Azterketa gehiegi egin dira jarraian. Itxaron minutu bat eta saiatu berriro, edo osatu produktua eskuz.",
+    ],
+  "El servicio de análisis no respondió correctamente. Puedes reintentar o completar el producto manualmente.":
+    [
+      "Le service d’analyse n’a pas répondu correctement. Réessayez ou saisissez le produit manuellement.",
+      "The analysis service did not respond properly. Retry or enter the product manually.",
+      "Azterketa zerbitzuak ez du behar bezala erantzun. Saiatu berriro edo osatu produktua eskuz.",
+    ],
+  "Confianza aproximada": [
+    "Confiance approximative",
+    "Approximate confidence",
+    "Gutxi gorabeherako konfiantza",
+  ],
+  "Revisa las sugerencias antes de usarlas. La descripción, la unidad, el precio y las existencias los completas tú.":
+    [
+      "Vérifiez les suggestions avant de les utiliser. Vous saisissez la description, l’unité, le prix et le stock.",
+      "Review the suggestions before using them. You enter the description, unit, price, and stock yourself.",
+      "Berrikusi iradokizunak erabili aurretik. Deskribapena, unitatea, prezioa eta izakinak zuk osatzen dituzu.",
+    ],
+  "Sugerencias aplicadas. Puedes corregir cualquier campo antes de guardar.": [
+    "Suggestions appliquées. Vous pouvez corriger n’importe quel champ avant d’enregistrer.",
+    "Suggestions applied. You can edit any field before saving.",
+    "Iradokizunak aplikatu dira. Edozein eremu zuzen dezakezu gorde aurretik.",
+  ],
+  "Reintentar análisis": [
+    "Réessayer l’analyse",
+    "Retry analysis",
+    "Saiatu berriro aztertzen",
+  ],
 };

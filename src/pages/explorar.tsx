@@ -22,7 +22,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { Link, useSearch } from "@tanstack/react-router";
@@ -38,13 +37,23 @@ import {
 } from "lucide-react";
 import { useDemo } from "../design";
 import { categories, futureSlot, isMarketPickupSlot } from "../lib/local-model";
-import { exploreEntries, type ExploreEntry } from "../lib/explore";
+import {
+  clearBuyerLocation,
+  locateBuyer,
+  localityMatches,
+  selectBuyerLocality,
+  useBuyerLocation,
+} from "../lib/buyer-location";
+import {
+  exploreEntries,
+  sortExploreEntries,
+  type ExploreEntry,
+  type ExploreSort,
+} from "../lib/explore";
 import {
   distanceLabel,
   publicPosition,
   publicMapUrl,
-  validPosition,
-  type Position,
 } from "../lib/nearby";
 import "./explorar.css";
 import { t, useLanguage } from "../lib/language";
@@ -62,37 +71,37 @@ export function Explorar() {
   const { q } = useSearch({ from: "/explorar" });
   const [query, setQuery] = useState(q ?? ""),
     [category, setCategory] = useState(""),
-    [radius, setRadius] = useState(0);
-  const [center, setCenter] = useState<Position | null>(null),
-    [filters, setFilters] = useState(false),
-    [preferredList, setList] = useState<boolean | null>(null);
-  const [selected, setSelected] = useState<string | null>(null),
-    [locating, setLocating] = useState(false),
-    [geoError, setGeoError] = useState("");
-  const alive = useRef(true),
-    request = useRef(0);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-      request.current++;
-    };
-  }, []);
-  const entries = useMemo(
+    [radius, setRadius] = useState(0),
+    [sort, setSort] = useState<ExploreSort>("nearest"),
+    [localityInput, setLocalityInput] = useState("");
+  const buyerLocation = useBuyerLocation(!busy);
+  const center = buyerLocation.point;
+  const manualLocality =
+    buyerLocation.source === "manual" ? buyerLocation.locality : "";
+  const locating = buyerLocation.status === "pending";
+  const [filters, setFilters] = useState(false),
+    [preferredList, setList] = useState<boolean | null>(null),
+    [selected, setSelected] = useState<string | null>(null),
+    [manualLocateAttempt, setManualLocateAttempt] = useState(false),
+    [dismissedGeoError, setDismissedGeoError] = useState(false);
+  const geoError =
+    manualLocateAttempt &&
+    !dismissedGeoError &&
+    buyerLocation.status === "unavailable"
+      ? "No se pudo obtener tu ubicación. Puedes buscar por localidad."
+      : "";
+  const localities = useMemo(
     () =>
-      exploreEntries(
-        data.farms,
-        data.products,
-        query,
-        category,
-        center,
-        radius,
-        sellerType,
-        false,
-        availability,
-        euskoOnly,
-      ),
-    [
+      data.farms
+        .filter((farm) => farm.catalogVisible !== false)
+        .map((farm) => ({
+          location: farm.location,
+          position: sellerPosition(farm.position, farm.sellerType),
+        })),
+    [data.farms],
+  );
+  const entries = useMemo(() => {
+    const filtered = exploreEntries(
       data.farms,
       data.products,
       query,
@@ -100,12 +109,34 @@ export function Explorar() {
       center,
       radius,
       sellerType,
+      false,
       availability,
       euskoOnly,
-    ],
-  );
+    ).filter(
+      ({ farm }) =>
+        !manualLocality ||
+        center ||
+        localityMatches(farm.location, manualLocality),
+    );
+    return sortExploreEntries(filtered, center, sort);
+  }, [
+    data.farms,
+    data.products,
+    query,
+    category,
+    center,
+    radius,
+    sellerType,
+    availability,
+    euskoOnly,
+    manualLocality,
+    sort,
+  ]);
   const list = preferredList ?? entries.length > 5;
   useEffect(() => setQuery(q ?? ""), [q]);
+  useEffect(() => {
+    if (filters) setLocalityInput(manualLocality);
+  }, [filters, manualLocality]);
   const onSelect = useCallback((entry: ExploreEntry) => {
     setSelected(entry.farm.id);
     setFilters(false);
@@ -121,9 +152,23 @@ export function Explorar() {
     setQuery("");
     setCategory("");
     setRadius(0);
+    setSort("nearest");
+    setLocalityInput("");
+    clearBuyerLocation();
     setSellerType("");
     setAvailability("all");
     setEuskoOnly(false);
+  }
+  function changeLocality(value: string) {
+    setLocalityInput(value);
+    const match = localities.find(
+      ({ location, position }) =>
+        position &&
+        localityMatches(location, value) &&
+        localityMatches(value, location),
+    );
+    if (!value.trim()) clearBuyerLocation();
+    else selectBuyerLocality(value, match?.position);
   }
   const noResults = (
     <>
@@ -137,43 +182,9 @@ export function Explorar() {
     </>
   );
   function locate() {
-    if (!navigator.geolocation) {
-      setGeoError(
-        "No se pudo obtener tu ubicación. Puedes buscar por localidad.",
-      );
-      return;
-    }
-    const id = ++request.current;
-    setLocating(true);
-    setGeoError("");
-    try {
-      navigator.geolocation.getCurrentPosition(
-        (result) => {
-          if (!alive.current || request.current !== id) return;
-          const p = {
-            lat: result.coords.latitude,
-            lng: result.coords.longitude,
-          };
-          if (validPosition(p)) setCenter(p);
-          else setGeoError("Ubicación no válida.");
-          setLocating(false);
-        },
-        () => {
-          if (alive.current && request.current === id) {
-            setGeoError(
-              "No se pudo obtener tu ubicación. Puedes buscar por localidad.",
-            );
-            setLocating(false);
-          }
-        },
-        { enableHighAccuracy: false, maximumAge: 120000, timeout: 10000 },
-      );
-    } catch {
-      setLocating(false);
-      setGeoError(
-        "No se pudo obtener tu ubicación. Puedes buscar por localidad.",
-      );
-    }
+    setManualLocateAttempt(true);
+    setDismissedGeoError(false);
+    void locateBuyer();
   }
   function resultRow({ farm, products }: ExploreEntry) {
     const demoCover = mode === "demo" && farm.id === "urki";
@@ -426,6 +437,37 @@ export function Explorar() {
               </select>
             </label>
             <label>
+              {t("Ordenar por")}
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as ExploreSort)}
+              >
+                <option value="nearest">{t("Más cercanos")}</option>
+                <option value="name">{t("Nombre (A–Z)")}</option>
+              </select>
+            </label>
+            <label>
+              {t("Localidad")}
+              <input
+                name="locality"
+                maxLength={200}
+                value={localityInput}
+                onChange={(e) => changeLocality(e.target.value)}
+                list="explore-localities"
+              />
+            </label>
+            <datalist id="explore-localities">
+              {[
+                ...new Set(
+                  localities.map(({ location }) => location).filter(Boolean),
+                ),
+              ]
+                .sort()
+                .map((label) => (
+                  <option key={label} value={label} />
+                ))}
+            </datalist>
+            <label>
               {t("Distancia")}
               <select
                 value={radius}
@@ -447,13 +489,12 @@ export function Explorar() {
               <LocateFixed size={16} />
               {locating ? t("Localizando…") : t("Usar mi ubicación")}
             </button>
-            {center ? (
+            {center || manualLocality ? (
               <button
                 className="explore-button"
                 onClick={() => {
-                  request.current++;
-                  setLocating(false);
-                  setCenter(null);
+                  setLocalityInput("");
+                  clearBuyerLocation();
                   setRadius(0);
                 }}
               >
@@ -500,7 +541,7 @@ export function Explorar() {
           </button>
           <button
             aria-label={t("Cerrar aviso")}
-            onClick={() => setGeoError("")}
+            onClick={() => setDismissedGeoError(true)}
           >
             <X size={16} />
           </button>

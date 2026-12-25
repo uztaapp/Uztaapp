@@ -31,6 +31,15 @@ export function selectBuyerLocality(locality: string, point?: Position | null) {
     status: "ready",
   });
 }
+export function clearBuyerLocation() {
+  manualVersion++;
+  update({
+    point: null,
+    locality: "",
+    source: null,
+    status: "idle",
+  });
+}
 function approximate(p: Position): Position {
   return {
     lat: Math.round(p.lat * 100) / 100,

@@ -221,6 +221,11 @@
   color: var(--redesign-muted);
   font-size: 12px;
 }
+.home-result-location {
+  color: var(--redesign-muted);
+  font-size: 11px;
+  line-height: 1.3;
+}
 .home-result-actions {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px;

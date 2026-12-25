@@ -15,7 +15,11 @@ vi.mock("../lib/recognition-photo", () => ({
   recognitionPhoto: async () => "jpeg",
 }));
 const identify = vi.hoisted(() => vi.fn());
-vi.mock("../lib/product-identification", () => ({ identifyProduct: identify }));
+vi.mock("../lib/product-identification", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../lib/product-identification")>();
+  return { ...actual, identifyProduct: identify };
+});
 vi.mock("../lib/image-optimize", () => ({
   optimizeImage: async () => ({
     full: new Blob(["pixels"], { type: "image/webp" }),
@@ -149,8 +153,17 @@ test.each(["suggest", "manual", "offline"])(
       });
     }
     await act(async () => finish());
-    if (outcome === "offline")
-      await screen.findByText(/Puedes completar el producto manualmente/);
+    if (outcome === "suggest") {
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Usar estas sugerencias" }),
+      );
+    }
+    if (outcome === "offline") {
+      await screen.findByText(/No se pudo analizar la foto/);
+      expect(
+        screen.getByRole("button", { name: "Reintentar análisis" }),
+      ).toBeInTheDocument();
+    }
     expect(screen.getByLabelText("Nombre")).toHaveValue(
       outcome === "suggest" ? "Tomates" : "Nombre revisado",
     );
