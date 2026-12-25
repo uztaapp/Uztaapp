@@ -64,4 +64,43 @@ export const productEditorLabels: Record<
     "Product visibility",
     "Produktuaren ikusgarritasuna",
   ],
+  "Stock actual": ["Stock actuel", "Current stock", "Uneko izakinak"],
+  "Reducir existencias de {product}": [
+    "Réduire le stock de {product}",
+    "Decrease stock for {product}",
+    "Gutxitu {product} produktuko izakinak",
+  ],
+  "Aumentar existencias de {product}": [
+    "Augmenter le stock de {product}",
+    "Increase stock for {product}",
+    "Handitu {product} produktuko izakinak",
+  ],
+  "Existencias de {product}": [
+    "Stock de {product}",
+    "Stock for {product}",
+    "{product} produktuko izakinak",
+  ],
+  "Guardar existencias de {product}": [
+    "Enregistrer le stock de {product}",
+    "Save stock for {product}",
+    "Gorde {product} produktuko izakinak",
+  ],
+  "Introduce un número entero entre 0 y 100000.": [
+    "Saisissez un nombre entier entre 0 et 100000.",
+    "Enter a whole number between 0 and 100000.",
+    "Sartu 0 eta 100000 arteko zenbaki oso bat.",
+  ],
+  "Stock guardado": ["Stock enregistré", "Stock saved", "Izakinak gorde dira"],
+  "No se pudieron actualizar las existencias.": [
+    "Impossible de mettre à jour le stock.",
+    "Could not update stock.",
+    "Ezin izan dira izakinak eguneratu.",
+  ],
+  "Las existencias cambiaron mientras tanto. Actualiza la vista e inténtalo de nuevo.":
+    [
+      "Le stock a changé entre-temps. Actualisez la page et réessayez.",
+      "Stock changed in the meantime. Refresh the view and try again.",
+      "Izakinak aldatu dira bitartean. Eguneratu ikuspegia eta saiatu berriro.",
+    ],
+  "Guardando…": ["Enregistrement…", "Saving…", "Gordetzen…"],
 };

@@ -580,3 +580,126 @@
 .receipt-details .primary {
   margin-top: 10px;
 }
+.pending-recovery {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid #e7bfa9;
+  border-radius: 14px;
+  background: #fcf1eb;
+  color: #5d301e;
+}
+.pending-recovery p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.pending-recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.pending-recovery-actions .text-button {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid #c9977c;
+  border-radius: 10px;
+  color: #5d301e;
+  font-weight: 650;
+}
+.review-change-alert {
+  margin-block: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e7bfa9;
+  border-radius: 14px;
+  background: #fcf1eb;
+  color: #5d301e;
+}
+.review-change-alert p {
+  margin: 0 0 6px;
+}
+.review-change-list {
+  margin: 6px 0 10px;
+  padding-inline-start: 18px;
+  font-size: 13px;
+}
+.review-seller-card {
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--redesign-border);
+  border-radius: 15px;
+  background: #fff;
+}
+.review-seller-card p {
+  margin: 6px 0 0;
+}
+.receipt-refresh-notice {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid #e7bfa9;
+  border-radius: 14px;
+  background: #fcf1eb;
+  color: #5d301e;
+  text-align: start;
+}
+.receipt-refresh-notice p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.receipt-refresh-notice .text-button {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid #c9977c;
+  border-radius: 10px;
+  color: #5d301e;
+  font-weight: 650;
+}
+.receipt-lines {
+  list-style: none;
+  margin: 12px 0;
+  padding: 10px 0;
+  border-top: 1px solid var(--redesign-border);
+  border-bottom: 1px solid var(--redesign-border);
+  text-align: start;
+}
+.receipt-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 6px 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.receipt-line > div {
+  min-width: 0;
+}
+.receipt-line small {
+  display: block;
+  color: var(--redesign-muted);
+}
+.receipt-line strong {
+  white-space: nowrap;
+}
+.receipt-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 10px 0 12px;
+  font-size: 15px;
+}
+.receipt-payment {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--redesign-muted);
+}
+.basket-price-unavailable {
+  display: block;
+  margin-top: 8px;
+  color: #793e28;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+

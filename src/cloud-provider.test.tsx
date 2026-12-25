@@ -705,3 +705,52 @@ test("a late identity check after logout cannot move the visitor basket to the o
   expect(readCloudCart(null)).toEqual(guest);
   expect(localStorage.getItem(cartKey(account.id))).toBeNull();
 });
+
+test("a saved reservation returns true without a blocking modal when the post-save reload fails", async () => {
+  mocks.getSession.mockResolvedValueOnce({
+    data: { session: { user: account, access_token: "token" } },
+    error: null,
+  });
+  mocks.getUser.mockResolvedValueOnce({
+    data: { user: account },
+    error: null,
+  });
+  mocks.load
+    .mockResolvedValueOnce({ data: emptyCloudData(), managedFarmId: null })
+    .mockRejectedValueOnce(new Error("Reload failed"));
+  mocks.persist.mockResolvedValueOnce(undefined);
+  let result: boolean | undefined;
+  function ReserveProbe() {
+    const { run, busy } = useUzta();
+    return (
+      <button
+        disabled={busy}
+        onClick={async () => {
+          result = await run({
+            type: "reserve",
+            id: "00000000-0000-4000-8000-000000000099",
+            slotId: "00000000-0000-4000-8000-000000000088",
+            now: "2039-01-01T00:00:00Z",
+          });
+        }}
+      >
+        Probar reserva
+      </button>
+    );
+  }
+  render(
+    <CloudProvider switchMode={() => {}}>
+      <ReserveProbe />
+    </CloudProvider>,
+  );
+  const button = await screen.findByRole("button", { name: "Probar reserva" });
+  await waitFor(() => expect(button).toBeEnabled());
+  await act(async () => {
+    fireEvent.click(button);
+  });
+  await waitFor(() => expect(result).toBe(true));
+  expect(
+    screen.queryByText(/no se pudo actualizar la pantalla/i),
+  ).toBeNull();
+});
+

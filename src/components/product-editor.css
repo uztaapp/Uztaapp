@@ -446,6 +446,9 @@
   color: #1e3b2a;
   overflow-wrap: anywhere;
 }
+.product-suggestions-field-wide {
+  grid-column: 1 / -1;
+}
 .product-suggestions-note {
   margin: 0 0 10px;
   color: #4f5f47;

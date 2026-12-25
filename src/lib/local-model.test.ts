@@ -143,4 +143,85 @@ describe("UZTA local reservations", () => {
     });
     expect(next.orders[0].pickup).toEqual(slot);
   });
+  it("updates stock quickly, syncs availability, preserves price/orders, and rejects invalid or stale updates", () => {
+    const booked = transition(ready(), reserve);
+    const product = booked.products.find((p) => p.farmId === "urki")!;
+    const originalPrice = product.priceCents;
+    const originalOrders = booked.orders;
+
+    const zeroed = transition(booked, {
+      type: "product-stock",
+      id: product.id,
+      stock: 0,
+      expectedStock: product.stock,
+    });
+    const zeroedProduct = zeroed.products.find((p) => p.id === product.id)!;
+    expect(zeroedProduct.stock).toBe(0);
+    expect(zeroedProduct.availability).toBe("sold_out");
+    expect(zeroedProduct.priceCents).toBe(originalPrice);
+    expect(zeroed.orders).toEqual(originalOrders);
+
+    const restocked = transition(zeroed, {
+      type: "product-stock",
+      id: product.id,
+      stock: 9,
+      expectedStock: 0,
+    });
+    const restockedProduct = restocked.products.find((p) => p.id === product.id)!;
+    expect(restockedProduct.stock).toBe(9);
+    expect(restockedProduct.availability).toBe("available");
+
+    expect(() =>
+      transition(restocked, {
+        type: "product-stock",
+        id: product.id,
+        stock: 4,
+        expectedStock: 0,
+      }),
+    ).toThrow(/cambiaron mientras tanto/);
+
+    for (const bad of [-1, 1.5, 100001]) {
+      expect(() =>
+        transition(restocked, {
+          type: "product-stock",
+          id: product.id,
+          stock: bad,
+          expectedStock: 9,
+        }),
+      ).toThrow();
+    }
+
+    const upcoming = structuredClone(restocked);
+    const upcomingProduct = upcoming.products.find((p) => p.id === product.id)!;
+    upcomingProduct.availability = "upcoming";
+    const stillUpcoming = transition(upcoming, {
+      type: "product-stock",
+      id: product.id,
+      stock: 0,
+      expectedStock: 9,
+    });
+    expect(
+      stillUpcoming.products.find((p) => p.id === product.id)?.availability,
+    ).toBe("upcoming");
+
+    const other = booked.products.find((p) => p.farmId !== "urki")!;
+    expect(() =>
+      transition(booked, {
+        type: "product-stock",
+        id: other.id,
+        stock: 3,
+        expectedStock: other.stock,
+      }),
+    ).toThrow(/no pertenece/);
+
+    const closed = { ...restocked, sessionActive: false };
+    expect(() =>
+      transition(closed, {
+        type: "product-stock",
+        id: product.id,
+        stock: 1,
+        expectedStock: 9,
+      }),
+    ).toThrow(/perfil/);
+  });
 });

@@ -249,3 +249,77 @@ test("shared pickup hours can be set and adjusted while publishing a product", a
     ],
   });
 });
+
+test("applying 4-field AI suggestion updates controlled unit and description, while null values preserve producer edits", async () => {
+  const data = seedStore();
+  data.producerAccess = { approved: true, admin: false, status: "approved" };
+  identify.mockResolvedValueOnce({
+    name: "Huevos",
+    category: "Huevos",
+    description: "Estuche con doce huevos visibles.",
+    unit: "docena",
+    confidence: 0.93,
+  });
+  render(
+    <AppContext.Provider
+      value={
+        {
+          data,
+          managedFarmId: "urki",
+          mode: "cloud",
+          busy: false,
+          run: vi.fn().mockResolvedValue(true),
+          show: vi.fn(),
+        } as unknown as AppContextValue
+      }
+    >
+      <Gestion section="productos" create />
+    </AppContext.Provider>,
+  );
+  const camera = await screen.findByLabelText("Hacer foto", {
+    selector: "input",
+  });
+  fireEvent.change(camera, {
+    target: {
+      files: [new File(["eggs"], "eggs.jpg", { type: "image/jpeg" })],
+    },
+  });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Usar estas sugerencias" }),
+  );
+  expect(screen.getByLabelText("Nombre")).toHaveValue("Huevos");
+  expect(screen.getByLabelText("Categoría")).toHaveValue("Huevos");
+  expect(screen.getByLabelText("Descripción del producto")).toHaveValue(
+    "Estuche con doce huevos visibles.",
+  );
+  expect(screen.getByLabelText("Unidad")).toHaveValue("docena");
+
+  // Producer edits description & unit, then a second suggestion returns null for both.
+  fireEvent.change(screen.getByLabelText("Descripción del producto"), {
+    target: { value: "Descripción propia" },
+  });
+  fireEvent.change(screen.getByLabelText("Unidad"), {
+    target: { value: "unidad" },
+  });
+  identify.mockResolvedValueOnce({
+    name: "Huevos camperos",
+    category: "Huevos",
+    description: null,
+    unit: null,
+    confidence: 0.88,
+  });
+  fireEvent.change(camera, {
+    target: {
+      files: [new File(["eggs2"], "eggs2.jpg", { type: "image/jpeg" })],
+    },
+  });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Usar estas sugerencias" }),
+  );
+  expect(screen.getByLabelText("Nombre")).toHaveValue("Huevos camperos");
+  expect(screen.getByLabelText("Descripción del producto")).toHaveValue(
+    "Descripción propia",
+  );
+  expect(screen.getByLabelText("Unidad")).toHaveValue("unidad");
+});
+

@@ -7,6 +7,14 @@ import { currentLanguage } from "./language";
 export const suggestionSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),
   category: z.enum(categories),
+  description: z
+    .string()
+    .trim()
+    .max(160)
+    .refine((text) => !/[\p{Cc}]/u.test(text))
+    .nullable()
+    .optional(),
+  unit: z.enum(["kg", "docena", "unidad"]).nullable().optional(),
   confidence: z.number().min(0.65).max(1),
 });
 
@@ -228,6 +236,13 @@ export async function identifyProduct(
 
   return {
     ...parsed.data,
+    ...(parsed.data.description !== undefined
+      ? {
+          description: parsed.data.description
+            ? parsed.data.description
+            : null,
+        }
+      : {}),
     name: capitalizeProductName(parsed.data.name, currentLanguage()),
   };
 }

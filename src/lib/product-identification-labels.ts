@@ -125,4 +125,15 @@ export const productIdentificationLabels: Record<
     "Retry analysis",
     "Saiatu berriro aztertzen",
   ],
+  "Sin sugerencia (elige manualmente)": [
+    "Aucune suggestion (choisissez manuellement)",
+    "No suggestion (choose manually)",
+    "Iradokizunik gabe (aukeratu eskuz)",
+  ],
+  "Revisa las sugerencias antes de usarlas. El precio y las existencias los completas tú; puedes editar todos los campos antes de guardar.":
+    [
+      "Vérifiez les suggestions avant de les utiliser. Vous saisissez le prix et le stock ; vous pouvez modifier tous les champs avant d’enregistrer.",
+      "Review the suggestions before using them. You enter the price and stock; you can edit every field before saving.",
+      "Berrikusi iradokizunak erabili aurretik. Prezioa eta izakinak zuk osatzen dituzu; gorde aurretik eremu guztiak edita ditzakezu.",
+    ],
 };

@@ -150,10 +150,26 @@ export function ProductSuggestions({
               <dt>{t("Categoría")}</dt>
               <dd>{t(suggestion.category)}</dd>
             </div>
+            {suggestion.description && (
+              <div className="product-suggestions-field-wide">
+                <dt>{t("Descripción")}</dt>
+                <dd>{suggestion.description}</dd>
+              </div>
+            )}
+            {suggestion.unit !== undefined && (
+              <div className="product-suggestions-field-wide">
+                <dt>{t("Unidad")}</dt>
+                <dd>
+                  {suggestion.unit
+                    ? t(suggestion.unit)
+                    : t("Sin sugerencia (elige manualmente)")}
+                </dd>
+              </div>
+            )}
           </dl>
           <p className="product-suggestions-note">
             {t(
-              "Revisa las sugerencias antes de usarlas. La descripción, la unidad, el precio y las existencias los completas tú.",
+              "Revisa las sugerencias antes de usarlas. El precio y las existencias los completas tú; puedes editar todos los campos antes de guardar.",
             )}
           </p>
           <div className="product-suggestions-actions">

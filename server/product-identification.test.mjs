@@ -197,3 +197,44 @@ test("French title retains the untranslated UZTA category and requests are limit
   assert.equal((await f.handle(f.request())).status, 429);
   assert.equal(f.analyzed(), 5);
 });
+
+test("accepts brief description and valid unit, and normalizes null or blank description safely", async () => {
+  const full = {
+    name: "Huevos frescos",
+    category: "Huevos",
+    description: "Docena de huevos en caja abierta.",
+    unit: "docena",
+    confidence: 0.92,
+  };
+  const f1 = fixture({ result: full });
+  const r1 = await f1.handle(f1.request());
+  assert.equal(r1.status, 200);
+  assert.deepEqual(await r1.json(), full);
+
+  const f2 = fixture({
+    result: { ...full, description: "   ", unit: null },
+  });
+  const r2 = await f2.handle(f2.request());
+  assert.equal(r2.status, 200);
+  assert.deepEqual(await r2.json(), {
+    ...full,
+    description: null,
+    unit: null,
+  });
+});
+
+for (const bad of [
+  { ...value, unit: "caja" },
+  { ...value, description: "a".repeat(161) },
+  { ...value, description: "linea1\nlinea2" },
+]) {
+  test(
+    "rejects invalid unit or description " +
+      JSON.stringify(bad).slice(0, 70),
+    async () => {
+      const f = fixture({ result: bad });
+      assert.equal((await f.handle(f.request())).status, 422);
+    },
+  );
+}
+

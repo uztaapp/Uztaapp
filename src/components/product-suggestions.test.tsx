@@ -159,3 +159,54 @@ test("aborts with timeout error message after 18 seconds", async () => {
     screen.getByRole("button", { name: "Reintentar análisis" }),
   ).toBeInTheDocument();
 });
+
+test("renders optional description and unit, and marks null unit as manual selection", async () => {
+  const apply = vi.fn();
+  identify.mockResolvedValueOnce({
+    name: "Huevos",
+    category: "Huevos",
+    description: "Docena de huevos en estuche.",
+    unit: "docena",
+    confidence: 0.91,
+  });
+  const { rerender } = render(
+    <ProductSuggestions
+      photo={new File(["pixels"], "eggs.jpg")}
+      farmId="farm"
+      onApply={apply}
+    />,
+  );
+  await screen.findByText("Docena de huevos en estuche.");
+  expect(screen.getByText("docena")).toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Usar estas sugerencias" }),
+  );
+  expect(apply).toHaveBeenCalledWith({
+    name: "Huevos",
+    category: "Huevos",
+    description: "Docena de huevos en estuche.",
+    unit: "docena",
+    confidence: 0.91,
+  });
+
+  identify.mockResolvedValueOnce({
+    name: "Manzanas",
+    category: "Frutas",
+    description: null,
+    unit: null,
+    confidence: 0.85,
+  });
+  rerender(
+    <ProductSuggestions
+      photo={new File(["pixels"], "apples.jpg")}
+      farmId="farm"
+      onApply={apply}
+    />,
+  );
+  await screen.findByText("Manzanas");
+  expect(
+    screen.getByText("Sin sugerencia (elige manualmente)"),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("Descripción")).not.toBeInTheDocument();
+});
+

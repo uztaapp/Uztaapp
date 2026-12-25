@@ -260,6 +260,11 @@ export function CloudProvider({
       acceptCatalogue(loaded);
       return true;
     } catch (e) {
+      if (
+        saved &&
+        (command.type === "reserve" || command.type === "reserve-many")
+      )
+        return true;
       show(
         saved
           ? "El cambio se guardó, pero no se pudo actualizar la pantalla. Pulsa Actualizar antes de repetir."

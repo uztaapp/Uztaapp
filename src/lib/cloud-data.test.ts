@@ -1051,3 +1051,170 @@ it("market pickup uses explicit wrapper and records the place in the retry finge
     approvalConfig.marketsReady = previous;
   }
 });
+
+it("updates only stock_units and availability with optimistic concurrency check", async () => {
+  const f = fixture();
+  const { data } = await loadCloudData(user, f.api);
+  data.producerAccess = { approved: true, admin: false, status: "approved" };
+  await persistCloudCommand(
+    data,
+    { type: "product-stock", id: PRODUCT, stock: 0, expectedStock: 20 },
+    user,
+    FARM,
+    f.api,
+  );
+  const updateCall = f.log.find(
+    (entry) => entry.table === "uzta_products" && entry.operation === "update",
+  );
+  expect(updateCall?.value).toEqual({
+    stock_units: 0,
+    availability: "sold_out",
+  });
+  expect(updateCall?.filters).toEqual([
+    ["id", PRODUCT],
+    ["producer_id", FARM],
+    ["stock_units", 20],
+  ]);
+
+  // Simulate another device or reservation changing stock_units before this update lands.
+  f.rows.uzta_products[0].stock_units = 17;
+  await expect(
+    persistCloudCommand(
+      data,
+      { type: "product-stock", id: PRODUCT, stock: 19, expectedStock: 20 },
+      user,
+      FARM,
+      f.api,
+    ),
+  ).rejects.toThrow(/cambiaron mientras tanto/);
+});
+
+it("preserves upcoming availability when updating stock to zero in cloud", async () => {
+  const f = fixture();
+  f.rows.uzta_products[0].availability = "upcoming";
+  f.rows.uzta_products[0].expected_available_on = "2040-07-15";
+  const { data } = await loadCloudData(user, f.api);
+  data.producerAccess = { approved: true, admin: false, status: "approved" };
+  await persistCloudCommand(
+    data,
+    { type: "product-stock", id: PRODUCT, stock: 0, expectedStock: 20 },
+    user,
+    FARM,
+    f.api,
+  );
+  const updateCall = f.log.find(
+    (entry) => entry.table === "uzta_products" && entry.operation === "update",
+  );
+  expect(updateCall?.value).toEqual({
+    stock_units: 0,
+    availability: "upcoming",
+  });
+});
+
+it("refuses to reuse a pending single reservation ID when the basket, slot, or payment preference changed", async () => {
+  const f = fixture();
+  writeCloudCart(USER, { quantities: { [PRODUCT]: 2 }, message: "" });
+  const { data } = await loadCloudData(user, f.api);
+  f.rows.uzta_producers[0].eusko_digital = true;
+  data.farms[0].euskoDigital = true;
+  const previous = await import("./checkout-receipt");
+  const originalFingerprint = previous.checkoutFingerprint(
+    { [PRODUCT]: 2 },
+    "",
+    data.farms[0].slots[0],
+  );
+  localStorage.setItem(
+    pendingCheckoutKey(USER),
+    JSON.stringify({
+      id: ORDER,
+      fingerprint: originalFingerprint,
+      paymentPreference: "EUR",
+    }),
+  );
+  await expect(
+    persistCloudCommand(
+      data,
+      {
+        type: "reserve",
+        id: ORDER2,
+        slotId: SLOT,
+        now: "2039-01-01T00:00:00Z",
+        paymentPreference: "EUSKO",
+      },
+      user,
+      FARM,
+      f.api,
+    ),
+  ).rejects.toThrow(/cambiar una reserva pendiente/);
+  data.quantities[PRODUCT] = 3;
+  await expect(
+    persistCloudCommand(
+      data,
+      {
+        type: "reserve",
+        id: ORDER2,
+        slotId: SLOT,
+        now: "2039-01-01T00:00:00Z",
+        paymentPreference: "EUR",
+      },
+      user,
+      FARM,
+      f.api,
+    ),
+  ).rejects.toThrow(/cambiar una reserva pendiente/);
+  expect(f.rpc).not.toHaveBeenCalled();
+  expect(JSON.parse(localStorage.getItem(pendingCheckoutKey(USER))!).id).toBe(
+    ORDER,
+  );
+});
+
+it("corrupt single or batch pending markers never crash loadCloudData and block writes until cleared", async () => {
+  const f = fixture();
+  writeCloudCart(USER, { quantities: { [PRODUCT]: 1 }, message: "" });
+  localStorage.setItem(pendingCheckoutKey(USER), "{broken-json");
+  localStorage.setItem(pendingBatchKey(USER), "not-valid-batch");
+  const loaded = await loadCloudData(user, f.api);
+  expect(loaded.data.products).toHaveLength(1);
+  expect(localStorage.getItem(pendingCheckoutKey(USER))).toBe("{broken-json");
+  expect(localStorage.getItem(pendingBatchKey(USER))).toBe("not-valid-batch");
+  await expect(
+    persistCloudCommand(
+      loaded.data,
+      {
+        type: "reserve",
+        id: ORDER,
+        slotId: SLOT,
+        now: "2039-01-01T00:00:00Z",
+      },
+      user,
+      FARM,
+      f.api,
+    ),
+  ).rejects.toThrow(/pendiente/i);
+  expect(f.rpc).not.toHaveBeenCalled();
+});
+
+it("marks disappeared cart items as priceUnavailable and blocks reserving unverified prices", async () => {
+  const f = fixture();
+  writeCloudCart(USER, { quantities: { [ORDER2]: 1 }, message: "" });
+  const loaded = await loadCloudData(user, f.api);
+  const missing = loaded.data.products.find((p) => p.id === ORDER2);
+  expect(missing?.priceUnavailable).toBe(true);
+  await expect(
+    persistCloudCommand(
+      loaded.data,
+      {
+        type: "reserve",
+        id: ORDER,
+        slotId: SLOT,
+        now: "2039-01-01T00:00:00Z",
+      },
+      user,
+      FARM,
+      f.api,
+    ),
+  ).rejects.toThrow(/disponibilidad/i);
+  expect(f.rpc).not.toHaveBeenCalled();
+});
+
+

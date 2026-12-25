@@ -1,6 +1,6 @@
 import { marketPickupSchema } from "./market-pickup";
 import { paymentAllowed } from "./eusko";
-import { canReserve } from "./availability";
+import { availabilityForStock, canReserve } from "./availability";
 import { z } from "zod";
 import {
   openingHoursSchema,
@@ -11,6 +11,10 @@ import { productPhotoSchema } from "./product-photo";
 import { photoPath as checkedPhotoPath, signedPhotoUrl } from "./cloud-photos";
 
 export const STORAGE_KEY = "uzta.local.v1";
+export const MAX_PRODUCT_STOCK = 100000;
+export const stockSchema = z.number().int().min(0).max(MAX_PRODUCT_STOCK);
+export const STOCK_CONFLICT_MESSAGE =
+  "Las existencias cambiaron mientras tanto. Actualiza la vista e inténtalo de nuevo.";
 export const categories = [
   "Verduras",
   "Frutas",
@@ -129,6 +133,7 @@ export const productSchema = z.object({
   farmId: z.string(),
   name: z.string().trim().min(1).max(100),
   priceCents: z.number().int().min(1).max(1000000),
+  priceUnavailable: z.boolean().optional(),
   unit: z.enum(["kg", "docena", "unidad"]),
   stock: z.number().int().min(0).max(100000),
   availability: z.enum(["available", "upcoming", "sold_out"]).optional(),
@@ -138,6 +143,10 @@ export const productSchema = z.object({
   featured: z.boolean(),
   active: z.boolean(),
 });
+export const hasVerifiedPrice = (p: {
+  priceCents: number;
+  priceUnavailable?: boolean;
+}) => !p.priceUnavailable && Number.isFinite(p.priceCents) && p.priceCents > 0;
 const lineSchema = z.object({
   productId: z.string(),
   name: z.string(),
@@ -585,6 +594,12 @@ export type Command =
   | { type: "session"; active: boolean }
   | { type: "farm"; value: Farm }
   | { type: "product"; value: Product; openingHours?: OpeningHours }
+  | {
+      type: "product-stock";
+      id: string;
+      stock: number;
+      expectedStock: number;
+    }
   | { type: "withdraw-product"; id: string }
   | {
       type: "reserve";
@@ -599,7 +614,7 @@ export type Command =
 export function transition(previous: LocalStore, command: Command): LocalStore {
   const s = structuredClone(previous);
   if (
-    ["farm", "product", "complete"].includes(command.type) &&
+    ["farm", "product", "product-stock", "complete"].includes(command.type) &&
     !s.sessionActive
   )
     throw Error("Abre el perfil local para gestionar tu tienda.");
@@ -670,6 +685,16 @@ export function transition(previous: LocalStore, command: Command): LocalStore {
     );
     if (!product) throw Error("Este producto no pertenece a tu tienda.");
     product.active = false;
+  } else if (command.type === "product-stock") {
+    const stock = stockSchema.parse(command.stock);
+    const expectedStock = stockSchema.parse(command.expectedStock);
+    const product = s.products.find(
+      (p) => p.id === command.id && p.farmId === "urki",
+    );
+    if (!product) throw Error("Este producto no pertenece a tu tienda.");
+    if (product.stock !== expectedStock) throw Error(STOCK_CONFLICT_MESSAGE);
+    product.stock = stock;
+    product.availability = availabilityForStock(product.availability, stock);
   } else if (command.type === "product") {
     const p = productSchema.parse(command.value);
     if (p.farmId !== "urki")

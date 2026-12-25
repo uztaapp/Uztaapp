@@ -1,7 +1,7 @@
 import { marketPickupSchema } from "./market-pickup";
 import { accessSchema } from "./producer-approval";
 import { paymentAllowed } from "./eusko";
-import { canReserve } from "./availability";
+import { availabilityForStock, canReserve } from "./availability";
 import { z } from "zod";
 import { openingHoursSchema } from "./opening-hours";
 import type { User, SupabaseClient } from "@supabase/supabase-js";
@@ -21,6 +21,9 @@ import {
   futureSlot,
   farmSchema,
   productSchema,
+  stockSchema,
+  STOCK_CONFLICT_MESSAGE,
+  hasVerifiedPrice,
   type LocalStore,
   type Command,
   type Farm,
@@ -37,25 +40,16 @@ export const cartKey = (userId: string | null) =>
 export { pendingCheckoutKey } from "./checkout-receipt";
 import {
   pendingCheckoutKey,
-  pendingSchema,
   pendingBatchKey,
   pendingBatchSchema,
+  readPendingCheckout,
+  readPendingBatch,
+  checkoutFingerprint,
+  pendingMatchesCheckout,
+  pendingBatchSelectionsKey,
 } from "./checkout-receipt";
 function cartFingerprint(data: LocalStore, slot: Slot | undefined) {
-  return JSON.stringify({
-    items: Object.entries(data.quantities)
-      .filter(([, q]) => q > 0)
-      .sort(([a], [b]) => a.localeCompare(b)),
-    message: data.message,
-    pickup: slot
-      ? {
-          date: slot.date,
-          start: slot.start,
-          end: slot.end,
-          ...(slot.marketPickup ? { marketId: slot.marketPickup.id } : {}),
-        }
-      : null,
-  });
+  return checkoutFingerprint(data.quantities, data.message, slot);
 }
 function savedOrderFingerprint(order: LocalStore["orders"][number]) {
   return JSON.stringify({
@@ -481,9 +475,9 @@ export async function loadCloudData(
   data.quantities = cart.quantities;
   data.message = cart.message;
   if (user) {
-    const batchRaw = localStorage.getItem(pendingBatchKey(user.id));
-    if (batchRaw) {
-      const batch = pendingBatchSchema.parse(JSON.parse(batchRaw));
+    const batchState = readPendingBatch(user.id);
+    if (batchState.status === "valid") {
+      const batch = batchState.value;
       if (
         batch.orders.every(({ id }) =>
           data.orders.some((order) => order.id === id),
@@ -492,14 +486,24 @@ export async function loadCloudData(
         if (batch.fingerprint === cartFingerprint(data, undefined)) {
           data.quantities = {};
           data.message = "";
-          writeCloudCart(user.id, { quantities: {}, message: "" });
+          try {
+            writeCloudCart(user.id, { quantities: {}, message: "" });
+            localStorage.removeItem(pendingBatchKey(user.id));
+          } catch {
+            /* Keep the receipt marker so a reload cannot duplicate these orders. */
+          }
+        } else {
+          try {
+            localStorage.removeItem(pendingBatchKey(user.id));
+          } catch {
+            /* Preserve the existing receipt marker rather than create duplicate orders. */
+          }
         }
-        localStorage.removeItem(pendingBatchKey(user.id));
       }
     }
-    const pendingRaw = localStorage.getItem(pendingCheckoutKey(user.id));
-    if (pendingRaw) {
-      const pending = pendingSchema.parse(JSON.parse(pendingRaw));
+    const pendingState = readPendingCheckout(user.id);
+    if (pendingState.status === "valid") {
+      const pending = pendingState.value;
       const order = data.orders.find((o) => o.id === pending.id);
       if (order) {
         const cartSlot = { ...order.pickup, id: "" };
@@ -531,6 +535,7 @@ export async function loadCloudData(
         farmId: "unavailable",
         name: "Producto no disponible",
         priceCents: 0,
+        priceUnavailable: true,
         unit: "unidad",
         stock: 0,
         category: "Otros",
@@ -599,7 +604,7 @@ export async function persistCloudCommand(
 ) {
   if (
     cloudConfig.producerApprovalsReady &&
-    ["farm", "product", "withdraw-product", "complete"].includes(
+    ["farm", "product", "product-stock", "withdraw-product", "complete"].includes(
       command.type,
     ) &&
     !data.producerAccess?.approved
@@ -658,6 +663,36 @@ export async function persistCloudCommand(
         .maybeSingle(),
     );
     if (!updated) throw Error("Este producto no pertenece a tu tienda.");
+  } else if (command.type === "product-stock") {
+    if (!managedFarmId) throw Error("Este producto no pertenece a tu tienda.");
+    const id = uuid.parse(command.id);
+    const stock = stockSchema.parse(command.stock);
+    const expectedStock = stockSchema.parse(command.expectedStock);
+    const existing = data.products.find(
+      (item) => item.id === id && item.farmId === managedFarmId,
+    );
+    if (!existing) throw Error("Este producto no pertenece a tu tienda.");
+    if (existing.stock !== expectedStock) throw Error(STOCK_CONFLICT_MESSAGE);
+    const nextAvailability = availabilityForStock(
+      existing.availability,
+      stock,
+    );
+    const updated = check(
+      await api
+        .from("uzta_products")
+        .update({
+          stock_units: stock,
+          ...(cloudConfig.availabilityReady
+            ? { availability: nextAvailability }
+            : {}),
+        })
+        .eq("id", id)
+        .eq("producer_id", managedFarmId)
+        .eq("stock_units", expectedStock)
+        .select("id,stock_units")
+        .maybeSingle(),
+    );
+    if (!updated) throw Error(STOCK_CONFLICT_MESSAGE);
   } else if (command.type === "product") {
     if (command.value.farmId !== managedFarmId)
       throw Error("Este producto no pertenece a tu tienda.");
@@ -886,7 +921,12 @@ export async function persistCloudCommand(
           .eq("producer_id", f.id),
       );
   } else if (command.type === "reserve-many") {
-    if (localStorage.getItem(pendingCheckoutKey(user.id)))
+    const singleGuard = readPendingCheckout(user.id);
+    if (singleGuard.status === "corrupt")
+      throw Error(
+        "No se pudo leer el marcador de reserva pendiente. Comprueba tus pedidos antes de descartarlo.",
+      );
+    if (singleGuard.status === "valid")
       throw Error("Actualiza tus pedidos antes de confirmar otra reserva.");
     const items = data.products.filter((p) => data.quantities[p.id] > 0);
     const sellers = new Set(items.map((p) => p.farmId));
@@ -894,26 +934,29 @@ export async function persistCloudCommand(
     if (
       sellers.size !== input.length ||
       new Set(input.map((order) => order.farmId)).size !== sellers.size ||
-      items.some((p) => !canReserve(p) || data.quantities[p.id] > p.stock)
+      items.some(
+        (p) =>
+          !canReserve(p) ||
+          !hasVerifiedPrice(p) ||
+          data.quantities[p.id] > p.stock,
+      )
     )
       throw Error("Revisa la disponibilidad de los productos de la cesta.");
     const fingerprint = cartFingerprint(data, undefined);
     const key = pendingBatchKey(user.id);
-    const raw = localStorage.getItem(key);
-    const batch = raw
-      ? pendingBatchSchema.parse(JSON.parse(raw))
-      : { fingerprint, orders: input };
-    const selections = (orders: typeof input) =>
-      JSON.stringify(
-        orders.map(({ farmId, slotId, paymentPreference }) => [
-          farmId,
-          slotId,
-          paymentPreference,
-        ]),
+    const batchState = readPendingBatch(user.id);
+    if (batchState.status === "corrupt")
+      throw Error(
+        "No se pudo leer el marcador de reserva pendiente. Comprueba tus pedidos antes de descartarlo.",
       );
+    const batch =
+      batchState.status === "valid"
+        ? batchState.value
+        : { fingerprint, orders: input };
     if (
       batch.fingerprint !== fingerprint ||
-      selections(batch.orders) !== selections(input)
+      pendingBatchSelectionsKey(batch.orders) !==
+        pendingBatchSelectionsKey(input)
     )
       throw Error(
         "Actualiza tus pedidos antes de cambiar una reserva pendiente.",
@@ -960,13 +1003,25 @@ export async function persistCloudCommand(
     )
       throw Error("No se pudo comprobar la reserva pendiente.");
   } else if (command.type === "reserve") {
-    if (localStorage.getItem(pendingBatchKey(user.id)))
+    const batchGuard = readPendingBatch(user.id);
+    if (batchGuard.status === "corrupt")
+      throw Error(
+        "No se pudo leer el marcador de reserva pendiente. Comprueba tus pedidos antes de descartarlo.",
+      );
+    if (batchGuard.status === "valid")
       throw Error("Actualiza tus pedidos antes de confirmar otra reserva.");
     uuid.parse(command.id);
     uuid.parse(command.slotId);
     const items = data.products.filter((p) => (data.quantities[p.id] ?? 0) > 0);
     if (!items.length) throw Error("La cesta está vacía.");
-    if (items.some((p) => !canReserve(p) || data.quantities[p.id] > p.stock))
+    if (
+      items.some(
+        (p) =>
+          !canReserve(p) ||
+          !hasVerifiedPrice(p) ||
+          data.quantities[p.id] > p.stock,
+      )
+    )
       throw Error("Revisa la disponibilidad de los productos de la cesta.");
     if (new Set(items.map((p) => p.farmId)).size !== 1)
       throw Error("La cesta debe pertenecer a un productor.");
@@ -976,15 +1031,37 @@ export async function persistCloudCommand(
       (!cloudConfig.euskoReady || !paymentAllowed(seller, "EUSKO"))
     )
       throw Error("Eusko no aceptado por este vendedor.");
-    const raw = localStorage.getItem(pendingCheckoutKey(user.id));
-    const previous = raw ? pendingSchema.parse(JSON.parse(raw)) : null;
+    const pendingState = readPendingCheckout(user.id);
+    if (pendingState.status === "corrupt")
+      throw Error(
+        "No se pudo leer el marcador de reserva pendiente. Comprueba tus pedidos antes de descartarlo.",
+      );
     const slot = data.farms
       .find((f) => f.id === items[0].farmId)
       ?.slots.find((s) => s.id === command.slotId);
-    const pending = previous ?? {
-      id: command.id,
-      fingerprint: cartFingerprint(data, slot),
-    };
+    const fingerprint = cartFingerprint(data, slot);
+    const requestedPreference = command.paymentPreference ?? "EUR";
+    if (
+      pendingState.status === "valid" &&
+      !pendingMatchesCheckout(
+        pendingState.value,
+        fingerprint,
+        requestedPreference,
+      )
+    )
+      throw Error(
+        "Actualiza tus pedidos antes de cambiar una reserva pendiente.",
+      );
+    const pending =
+      pendingState.status === "valid"
+        ? pendingState.value
+        : {
+            id: command.id,
+            fingerprint,
+            ...(cloudConfig.euskoReady
+              ? { paymentPreference: requestedPreference }
+              : {}),
+          };
     localStorage.setItem(pendingCheckoutKey(user.id), JSON.stringify(pending));
     const response = await api.rpc(
       cloudConfig.marketsReady && slot?.marketParticipationId

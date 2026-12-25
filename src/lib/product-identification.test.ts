@@ -128,6 +128,9 @@ test("distinguishes empty responses from invalid or incomplete responses", async
   for (const bad of [
     { name: "Tomates" },
     { name: "Tomates", category: "Verduras", confidence: 0.2 },
+    { ...result, unit: "caja" },
+    { ...result, description: "a".repeat(161) },
+    { ...result, description: "Texto\ncon salto" },
     { ...result, price: 3 },
     { ...result, stock: 12 },
     { ...result, availability: "available" },
@@ -138,3 +141,27 @@ test("distinguishes empty responses from invalid or incomplete responses", async
     ).rejects.toMatchObject({ kind: "invalid" });
   }
 });
+
+test("accepts 4-field responses and normalizes blank description to null while keeping 3-field responses compatible", async () => {
+  auth.mockResolvedValue({
+    data: { session: { access_token: "test-session" } },
+  });
+  const full = {
+    ...result,
+    description: "Tomates rojos maduros en rama.",
+    unit: "kg" as const,
+  };
+  invoke.mockResolvedValueOnce({ data: full, error: null });
+  expect(
+    await identifyProduct(photo, "farm", new AbortController().signal),
+  ).toEqual(full);
+
+  invoke.mockResolvedValueOnce({
+    data: { ...result, description: "   ", unit: null },
+    error: null,
+  });
+  expect(
+    await identifyProduct(photo, "farm", new AbortController().signal),
+  ).toEqual({ ...result, description: null, unit: null });
+});
+

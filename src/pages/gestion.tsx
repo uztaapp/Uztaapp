@@ -5,6 +5,7 @@ import { openingHoursSchema, type OpeningHours } from "../lib/opening-hours";
 import "../components/opening-hours.css";
 import { ProducerApplication } from "../components/producer-application";
 import { canManageProducer } from "../lib/producer-approval";
+import { ProductStockControl } from "../components/product-stock-control";
 import { EuskoFields } from "../components/eusko";
 import {
   AvailabilityFields,
@@ -98,11 +99,15 @@ export function Gestion({
               ...current,
               name: value.name,
               category: value.category,
+              ...(sellerTypesEnabled && value.description
+                ? { description: value.description }
+                : {}),
+              ...(value.unit ? { unit: value.unit } : {}),
             }
           : current,
       );
     },
-    [editId],
+    [editId, sellerTypesEnabled],
   );
 
   async function saveFarm(event: FormEvent<HTMLFormElement>) {
@@ -295,6 +300,11 @@ export function Gestion({
   const completed = ownOrders.filter((o) => o.status === "Completado");
   const ownProducts = data.products.filter((p) => p.farmId === farm.id);
   const hiddenProducts = ownProducts.filter((p) => !p.active);
+  const updateStock = useCallback(
+    (id: string, stock: number, expectedStock: number) =>
+      run({ type: "product-stock", id, stock, expectedStock }),
+    [run],
+  );
   const productCard = (p: Product) => (
     <article key={p.id}>
       <Photo
@@ -308,8 +318,12 @@ export function Gestion({
         </h3>
         <p>
           {euro(p.priceCents)} / {t(p.unit)}
-          {t("· Stock:")}
-          {p.stock} {p.active && <AvailabilityLabel product={p} />}
+          {p.active && p.availability === "upcoming" && (
+            <>
+              {" "}
+              <AvailabilityLabel product={p} />
+            </>
+          )}
         </p>
       </div>
       <div className="management-product-actions">
@@ -328,6 +342,7 @@ export function Gestion({
           </button>
         )}
       </div>
+      <ProductStockControl product={p} busy={busy} onSave={updateStock} />
     </article>
   );
   return (
@@ -778,7 +793,16 @@ export function Gestion({
                     </label>
                     <label>
                       {t("Unidad")}
-                      <select name="unit" defaultValue={edit.unit}>
+                      <select
+                        name="unit"
+                        value={edit.unit}
+                        onChange={(event) =>
+                          setEdit({
+                            ...edit,
+                            unit: event.target.value as Product["unit"],
+                          })
+                        }
+                      >
                         <option value="kg">kg</option>
                         <option value="docena">{t("docena")}</option>
                         <option value="unidad">{t("unidad")}</option>
