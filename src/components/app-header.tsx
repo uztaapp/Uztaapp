@@ -53,7 +53,7 @@ export function HeaderFrame({
             <img
               src="/brand/logo-wordmark.png"
               width="100"
-              height="33"
+              height="32"
               alt="UZTA"
             />
           </a>
@@ -62,7 +62,7 @@ export function HeaderFrame({
             <img
               src="/brand/logo-wordmark.png"
               width="100"
-              height="33"
+              height="32"
               alt="UZTA"
             />
           </Link>

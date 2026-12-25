@@ -98,7 +98,7 @@ export function WelcomeGuide() {
             src="/brand/logo-wordmark.png"
             alt="UZTA"
             width="100"
-            height="33"
+            height="32"
           />
           <LanguageSelector />
         </header>

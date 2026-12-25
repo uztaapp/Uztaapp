@@ -11,7 +11,7 @@ export function Brand({
     <img
       className={`uzta-brand uzta-brand--${variant}`}
       src={`/brand/logo-${variant}.png`}
-      srcSet="/brand/logo-header.png 240w, /brand/logo-footer.png 480w, /brand/logo-main.png 1254w"
+      srcSet="/brand/logo-header.png 240w, /brand/logo-footer.png 480w, /brand/logo-main.png 1024w"
       sizes={
         variant === "main" ? "128px" : variant === "footer" ? "48px" : "128px"
       }
