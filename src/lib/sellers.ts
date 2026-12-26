@@ -17,6 +17,17 @@ export function sellerLabel(type?: SellerType | null) {
       : "Tipo sin indicar";
 }
 
+export const PRIVATE_ALLOWED_CATEGORIES = ["Frutas", "Verduras"] as const;
+
+export function isCategoryAllowedForSeller(
+  category: string,
+  sellerType?: SellerType | null,
+  legacy?: boolean,
+): boolean {
+  if (sellerType !== "private" || legacy) return true;
+  return (PRIVATE_ALLOWED_CATEGORIES as readonly string[]).includes(category);
+}
+
 export function sellerMarkerClass(type?: SellerType | null) {
   return type === "private"
     ? " uzta-map-private"

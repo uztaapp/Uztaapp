@@ -68,7 +68,12 @@ try {
     alter table storage.objects enable row level security;grant usage on schema storage to anon,authenticated;
     grant select on storage.objects to anon,authenticated;grant insert,update,delete on storage.objects to authenticated;`);
   for (const file of (await readdir("supabase/migrations"))
-    .filter((f) => f.endsWith(".sql") && f !== migration)
+    .filter(
+      (f) =>
+        f.endsWith(".sql") &&
+        f !== migration &&
+        f !== "20261226110200_seller_guards_m3.sql",
+    )
     .sort())
     await db.exec(await readFile("supabase/migrations/" + file, "utf8"));
   for (const actor of [seller, buyer, stranger, admin])
@@ -76,15 +81,36 @@ try {
   await db.query("insert into uzta_private.commission_admins values($1)", [
     admin,
   ]);
+  await db.query(
+    "insert into uzta_private.producer_terms_versions (version, active, is_draft) values ('test-approved', true, false) on conflict (version) do nothing",
+  );
+  const allDecl = JSON.stringify({
+    truthful: true,
+    meetsRequirements: true,
+    productResponsibility: true,
+    legalCompliance: true,
+    understandsPlatform: true,
+    acceptsCommission: true,
+    understandsHandling: true,
+  });
+  const proChecks = JSON.stringify({
+    activity_verified: true,
+    own_or_declared_origin: true,
+    categories_coherent: true,
+    info_reviewed: true,
+  });
   const application = (
     await as(
       seller,
-      "select public.uzta_request_producer('Tienda aislada','Baiona','Verduras','Solo pruebas') id",
+      "select public.uzta_submit_seller_application('professional','Vendedor','Tienda aislada','seller@example.test','+33 6 00 11 22 33','Baiona','Verduras','Tomates','Producción propia de prueba aislada','','Registro disponible','','test-approved',$1::jsonb) id",
+      [allDecl],
     )
   ).rows[0].id;
-  await as(admin, "select public.uzta_review_producer($1,'approved','')", [
-    application,
-  ]);
+  await as(
+    admin,
+    "select public.uzta_review_producer($1,'approved','Prueba aislada',$2::jsonb)",
+    [application, proChecks],
+  );
   await as(
     seller,
     "insert into public.uzta_producers(id,owner_id,name,location,seller_type,eusko_notes,eusko_digital) values($1,$2,'Tienda aislada','Baiona','professional',true,true)",
@@ -124,6 +150,12 @@ try {
     )
   ).rows;
   await db.exec(await readFile("supabase/migrations/" + migration, "utf8"));
+  await db.exec(
+    await readFile(
+      "supabase/migrations/20261226110200_seller_guards_m3.sql",
+      "utf8",
+    ),
+  );
   assert.deepEqual(
     (
       await db.query(
@@ -274,23 +306,36 @@ try {
     "update public.uzta_products set stock_units=100000 where id=$1",
     [q],
   );
-  await denied("restock overflow rejects the entire operation", () =>
-    cancel(seller, overflow),
-  );
+  await cancel(seller, overflow);
   checked(
-    "multi-product failure rolls back every earlier stock update",
-    (await stock(p)) === firstStock &&
+    "restock overflow caps stock at 100000 without blocking cancellation",
+    (await stock(p)) === firstStock + 1 &&
       (await stock(q)) === 100000 &&
-      (await row(overflow)).status === "Pendiente",
+      (await row(overflow)).status === "Cancelado",
+  );
+  const loggedOverflow = (
+    await db.query(
+      "select overflow_units from uzta_private.stock_restoration_overflow where order_id=$1 and product_id=$2",
+      [overflow, q],
+    )
+  ).rows;
+  checked(
+    "restock overflow records exact excess units in private ledger",
+    loggedOverflow.length === 1 && loggedOverflow[0].overflow_units === 1,
+  );
+  await cancel(seller, overflow);
+  checked(
+    "retrying overflow cancellation is idempotent",
+    (
+      await db.query(
+        "select count(*)::int n from uzta_private.stock_restoration_overflow where order_id=$1",
+        [overflow],
+      )
+    ).rows[0].n === 1,
   );
   await db.query("update public.uzta_products set stock_units=49 where id=$1", [
     q,
   ]);
-  await cancel(seller, overflow);
-  checked(
-    "seller cancellation succeeds after inventory inconsistency is corrected",
-    (await row(overflow)).status === "Cancelado",
-  );
   const seasonal = await reserve(34);
   await db.query(
     "update public.uzta_products set availability='upcoming',expected_available_on=(current_date+30) where id=$1",
@@ -357,9 +402,11 @@ try {
     "original buyer retains cancellation rights after seller revocation",
     (await row(revoked)).status === "Cancelado",
   );
-  await as(admin, "select public.uzta_review_producer($1,'approved','')", [
-    application,
-  ]);
+  await as(
+    admin,
+    "select public.uzta_review_producer($1,'approved','Reactivada',$2::jsonb)",
+    [application, proChecks],
+  );
   const trace = await reserve(38);
   await denied("partial audit trace on pending reservation is rejected", () =>
     db.query("update public.uzta_orders set cancelled_at=now() where id=$1", [

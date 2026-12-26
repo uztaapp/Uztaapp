@@ -11,6 +11,7 @@ import { CreateStore } from "../components/create-store";
 import { canManageProducer } from "../lib/producer-approval";
 import { ProducerDashboard } from "../components/producer-dashboard";
 import { privacyCopy } from "../lib/privacy-copy";
+import { sellCopy } from "../lib/sell-copy";
 import {
   useBuyerLocation,
   locateBuyer,
@@ -380,6 +381,15 @@ export function Perfil() {
         </div>
       </section>
       <SalesLinks />
+      <Link
+        className="profile-row"
+        to="/vender"
+        state={{ sellReturnTo: "/perfil" }}
+      >
+        <Store aria-hidden="true" />
+        <span>{sellCopy[currentLanguage()].navLabel}</span>
+        <ChevronRight aria-hidden="true" />
+      </Link>
       {!producerAllowed && <ProducerApplication />}
       {data.producerAccess?.admin && (
         <Link

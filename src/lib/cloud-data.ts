@@ -209,6 +209,13 @@ export function cloudMessage(error: unknown) {
     )
       return "La franja de recogida ya no está disponible o ha pasado.";
     if (
+      detail.includes("seller mode does not match") ||
+      detail.includes("seller mode cannot be changed")
+    )
+      return "La modalidad de vendedor debe coincidir con tu solicitud aprobada y no puede cambiarse.";
+    if (detail.includes("category not allowed for private sellers"))
+      return "Los particulares solo pueden publicar frutas, verduras y hortalizas frescas.";
+    if (
       detail.includes("insufficient stock") ||
       detail.includes("product unavailable") ||
       detail.includes("stock")

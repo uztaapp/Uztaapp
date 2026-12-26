@@ -48,6 +48,7 @@ function apiFor(uid) {
         options = {},
         filters = [],
         ordering = [],
+        rangeBounds = null,
         single = false,
         join = false;
       const b = {
@@ -62,6 +63,10 @@ function apiFor(uid) {
         },
         order(k, opt) {
           ordering.push(k + (opt?.ascending === false ? " desc" : ""));
+          return b;
+        },
+        range(from, to) {
+          rangeBounds = [from, to];
           return b;
         },
         upsert(v, o) {
@@ -145,6 +150,10 @@ function apiFor(uid) {
                     .join(" and ");
               if (operation === "select" && ordering.length)
                 sql += " order by " + ordering.join(",");
+              if (operation === "select" && rangeBounds) {
+                const [from, to] = rangeBounds;
+                sql += ` limit ${Number(to) - Number(from) + 1} offset ${Number(from)}`;
+              }
               rows = (await tx.query(sql, args)).rows;
               if (join)
                 for (const row of rows)
@@ -183,13 +192,29 @@ function apiFor(uid) {
           "p_preference",
         ],
         uzta_producer_access: [],
-        uzta_request_producer: [
-          "p_activity",
+        uzta_submit_seller_application: [
+          "p_mode",
+          "p_full_name",
+          "p_farm_name",
+          "p_email",
+          "p_phone",
           "p_locality",
-          "p_type",
+          "p_activity",
+          "p_products",
           "p_description",
+          "p_surplus_justification",
+          "p_documentation_notes",
+          "p_website_url",
+          "p_terms_version",
+          "p_accepted_declarations",
         ],
-        uzta_review_producer: ["p_id", "p_action", "p_reason"],
+        uzta_review_producer: [
+          "p_id",
+          "p_action",
+          "p_reason",
+          "p_checks",
+          "p_internal_note",
+        ],
         uzta_complete_order: ["p_id"],
         uzta_cancel_order: ["p_id"],
       }[name];
@@ -197,9 +222,13 @@ function apiFor(uid) {
       try {
         const result = await txAs(uid, (tx) =>
           tx.query(
-            `select public.${name}(${columns.map((k, i) => "$" + (i + 1) + (k === "p_items" ? "::jsonb" : "")).join(",")}) value`,
+            `select public.${name}(${columns.map((k, i) => "$" + (i + 1) + (["p_items", "p_accepted_declarations", "p_checks"].includes(k) ? "::jsonb" : "")).join(",")}) value`,
             columns.map((k) =>
-              k === "p_items" ? JSON.stringify(args[k]) : args[k],
+              ["p_items", "p_accepted_declarations", "p_checks"].includes(k)
+                ? args[k] === undefined || args[k] === null
+                  ? null
+                  : JSON.stringify(args[k])
+                : args[k],
             ),
           ),
         );
@@ -239,6 +268,18 @@ create schema storage;create table storage.buckets(id text primary key,name text
     user_metadata: { display_name: "Comprador aislado" },
   };
   await db.query("insert into auth.users values($1)", [buyer.id]);
+  await db.query(
+    "insert into uzta_private.producer_terms_versions (version, active, is_draft) values ('test-approved', true, false) on conflict (version) do nothing",
+  );
+  const allDecl = {
+    truthful: true,
+    meetsRequirements: true,
+    productResponsibility: true,
+    legalCompliance: true,
+    understandsPlatform: true,
+    acceptsCommission: true,
+    understandsHandling: true,
+  };
   for (const [offset, type] of [
     [100, "professional"],
     [200, "private"],
@@ -254,17 +295,45 @@ create schema storage;create table storage.buckets(id text primary key,name text
     let loaded = await loadCloudData(seller, api);
     assert.equal(loaded.managedFarmId, null);
     assert.equal(loaded.data.producerAccess.approved, false);
-    const application = await api.rpc("uzta_request_producer", {
-      p_activity: "Huerta aislada",
+    const application = await api.rpc("uzta_submit_seller_application", {
+      p_mode: type,
+      p_full_name: "Vendedor aislado",
+      p_farm_name: type === "professional" ? "Huerta aislada" : "",
+      p_email: type + "@example.test",
+      p_phone: "+33 6 00 11 22 33",
       p_locality: "Baiona",
-      p_type: type,
-      p_description: "Prueba desechable",
+      p_activity: "Verduras",
+      p_products: "Tomates",
+      p_description: "Prueba desechable aislada de producción propia.",
+      p_surplus_justification:
+        type === "private" ? "Excedentes reales de huerto propio." : "",
+      p_documentation_notes: "Documentación de prueba",
+      p_website_url: "",
+      p_terms_version: "test-approved",
+      p_accepted_declarations: allDecl,
     });
     assert.equal(application.error, null);
+    const checksPayload =
+      type === "private"
+        ? {
+            own_production: true,
+            genuine_surplus: true,
+            no_resale: true,
+            allowed_categories: true,
+            info_reviewed: true,
+          }
+        : {
+            activity_verified: true,
+            own_or_declared_origin: true,
+            categories_coherent: true,
+            info_reviewed: true,
+          };
     const approval = await apiFor(admin).rpc("uzta_review_producer", {
       p_id: application.data,
       p_action: "approved",
       p_reason: "Prueba aislada",
+      p_checks: checksPayload,
+      p_internal_note: "",
     });
     assert.equal(approval.error, null);
     loaded = await loadCloudData(seller, api);
@@ -298,6 +367,35 @@ create schema storage;create table storage.buckets(id text primary key,name text
     loaded = await loadCloudData(seller, api);
     assert.equal(loaded.managedFarmId, farm.id);
     checks++;
+    if (type === "private") {
+      await assert.rejects(() =>
+        persistCloudCommand(
+          loaded.data,
+          {
+            type: "product",
+            value: {
+              id: id(offset + 3),
+              farmId: farm.id,
+              name: "Pan no permitido",
+              description: "Local",
+              priceCents: 199,
+              stock: 5,
+              unit: "kg",
+              category: "Pan",
+              crop: [0, 0, 0, 0],
+              photo: null,
+              active: true,
+              featured: true,
+              availability: "available",
+            },
+          },
+          seller,
+          farm.id,
+          api,
+        ),
+      );
+      checks++;
+    }
     const product = {
       id: id(offset + 3),
       farmId: farm.id,
@@ -306,7 +404,7 @@ create schema storage;create table storage.buckets(id text primary key,name text
       priceCents: 199,
       stock: 5,
       unit: "kg",
-      category: "Pan",
+      category: type === "private" ? "Verduras" : "Pan",
       crop: [0, 0, 0, 0],
       photo: null,
       active: true,
@@ -356,7 +454,7 @@ create schema storage;create table storage.buckets(id text primary key,name text
       (await loadCloudData(buyer, buyerApi)).data.products.find(
         (p) => p.id === product.id,
       ).category,
-      "Pan",
+      product.category,
     );
     checks++;
     await persistCloudCommand(
@@ -639,9 +737,10 @@ create schema storage;create table storage.buckets(id text primary key,name text
     "update public.uzta_products set stock_units=100000 where id=$1",
     [edgeProduct],
   );
-  assert.ok(
+  assert.equal(
     (await apiFor(sellerId).rpc("uzta_cancel_order", { p_id: overflowId }))
       .error,
+    null,
   );
   assert.equal(
     (
@@ -649,7 +748,7 @@ create schema storage;create table storage.buckets(id text primary key,name text
         overflowId,
       ])
     ).rows[0].status,
-    "Pendiente",
+    "Cancelado",
   );
   assert.equal(
     (
@@ -659,6 +758,15 @@ create schema storage;create table storage.buckets(id text primary key,name text
       )
     ).rows[0].stock_units,
     100000,
+  );
+  assert.equal(
+    (
+      await db.query(
+        "select overflow_units from uzta_private.stock_restoration_overflow where order_id=$1 and product_id=$2",
+        [overflowId, edgeProduct],
+      )
+    ).rows[0].overflow_units,
+    1,
   );
   checks++;
   console.log(

@@ -299,3 +299,53 @@
     padding-inline: 12px;
   }
 }
+
+.home-sell-card {
+  margin-top: 22px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--redesign-border);
+  background: #f2f4ec;
+  display: grid;
+  gap: 12px;
+}
+
+.home-sell-copy {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--redesign-forest);
+}
+
+.home-sell-copy svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.home-sell-copy h2 {
+  font-family: var(--redesign-serif);
+  font-size: 18px;
+  line-height: 1.2;
+  color: var(--redesign-forest);
+}
+
+.home-sell-copy p {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #3f4f42;
+}
+
+.home-sell-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--redesign-forest);
+  color: #fffdf8;
+  font-size: 14px;
+  font-weight: 700;
+}

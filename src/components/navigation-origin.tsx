@@ -10,6 +10,7 @@ import { useRouterState } from "@tanstack/react-router";
 declare module "@tanstack/react-router" {
   interface HistoryState {
     favoriteReturnTo?: "/" | "/perfil";
+    sellReturnTo?: "/" | "/perfil";
   }
 }
 
@@ -45,7 +46,9 @@ export function NavigationOrigin({ children }: { children: ReactNode }) {
     : location.pathname === "/privacidad" ||
         location.pathname === "/condiciones"
       ? "/perfil"
-      : location.pathname === "/productor"
+      : location.pathname === "/vender"
+        ? (location.state.sellReturnTo ?? "/perfil")
+        : location.pathname === "/productor"
         ? valid(saved)
           ? saved
           : (previous.current ?? "/")

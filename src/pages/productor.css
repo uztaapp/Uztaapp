@@ -445,14 +445,9 @@ body:has(.producer-product-sheet) {
 }
 .uzta-producer .producer-sheet-footer {
   display: grid;
-  gap: 7px;
-  padding: 9px 20px max(14px, env(safe-area-inset-bottom));
+  padding: 10px 20px max(14px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--producer-border);
   background: var(--producer-paper);
-}
-.uzta-producer .producer-sheet-footer > span {
-  color: #5a645a;
-  font-size: 12px;
 }
 .uzta-producer .producer-sheet-footer .primary:disabled {
   opacity: 0.55;

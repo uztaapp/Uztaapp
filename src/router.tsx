@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Privacidad } from "./pages/privacidad";
 import { Condiciones } from "./pages/condiciones";
+import { Vender } from "./pages/vender";
 import {
   createRootRoute,
   createRoute,
@@ -282,9 +283,15 @@ const terms = createRoute({
   path: "/condiciones",
   component: Condiciones,
 });
+const sell = createRoute({
+  getParentRoute: () => root,
+  path: "/vender",
+  component: Vender,
+});
 export const routeTree = root.addChildren([
   privacy,
   terms,
+  sell,
   home,
   explore,
   producer,

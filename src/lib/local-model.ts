@@ -142,6 +142,7 @@ export const productSchema = z.object({
   crop,
   featured: z.boolean(),
   active: z.boolean(),
+  ecological: z.boolean().optional(),
 });
 export const hasVerifiedPrice = (p: {
   priceCents: number;
@@ -187,8 +188,24 @@ export const storeSchema = z
         approved: z.boolean(),
         admin: z.boolean(),
         status: z
-          .enum(["pending", "approved", "rejected", "revoked"])
+          .enum([
+            "pending",
+            "needs_info",
+            "approved",
+            "rejected",
+            "suspended",
+            "revoked",
+          ])
           .nullable(),
+        seller_mode: z.enum(["professional", "private"]).nullable().optional(),
+        application_id: z.string().nullable().optional(),
+        reason: z.string().nullable().optional(),
+        legacy: z.boolean().optional(),
+        terms_version: z.string().nullable().optional(),
+        accepted_at: z.string().nullable().optional(),
+        shown_commission_bps: z.number().int().nullable().optional(),
+        applicant_reply: z.string().nullable().optional(),
+        applicant_replied_at: z.string().nullable().optional(),
       })
       .optional(),
     version: z.literal(1),

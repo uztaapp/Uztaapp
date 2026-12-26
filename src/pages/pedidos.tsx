@@ -14,6 +14,7 @@ import {
   orderPickupStartMs,
 } from "../lib/producer-activity";
 import { canManageProducer } from "../lib/producer-approval";
+import { sellerReviewCopy } from "../lib/seller-review-copy";
 import cloudConfig from "../../config/uzta-cloud.public.json";
 import { ReservationReview } from "../components/seller-reviews";
 import "./pedidos.css";
@@ -149,12 +150,30 @@ export function Pedidos() {
   } = useDemo();
   const producerAllowed =
     mode === "demo" ? !!managedFarmId : canManageProducer(data, managedFarmId);
-  const tab = producerAllowed ? requestedTab : "Compras";
+  const suspendedSellerOrders =
+    mode === "cloud" && data.producerAccess?.status === "suspended" && !!userId
+      ? data.orders.filter(
+          (o) =>
+            o.status === "Pendiente" &&
+            !o.example &&
+            o.customerId !== userId,
+        )
+      : [];
+  const suspendedProducerView =
+    !producerAllowed &&
+    mode === "cloud" &&
+    data.producerAccess?.status === "suspended" &&
+    (suspendedSellerOrders.length > 0 || search.vista === "productor");
+  const showProducerTab = producerAllowed || suspendedProducerView;
+  const tab = showProducerTab ? requestedTab : "Compras";
   const navigate = useNavigate();
   const visible =
     tab === "Compras"
       ? data.orders.filter((o) => mode === "demo" || o.customerId === userId)
-      : data.orders.filter((o) => o.farmId === managedFarmId);
+      : producerAllowed
+        ? data.orders.filter((o) => o.farmId === managedFarmId)
+        : suspendedSellerOrders;
+  const reviewCopy = sellerReviewCopy[currentLanguage()];
   const selected = visible.find((o) => o.id === search.pedido);
   const normalizedQuery = codeQuery.trim().replace(/^#/, "").toUpperCase();
   const filtered = visible
@@ -194,11 +213,15 @@ export function Pedidos() {
     selected.status === "Pendiente"
       ? pickupCalendarUrl(selected, selectedFarm)
       : undefined;
+  const isSuspendedSellerOrder = selected
+    ? suspendedSellerOrders.some((o) => o.id === selected.id)
+    : false;
   const buyerDeadlinePassed =
     selected &&
     selected.status === "Pendiente" &&
     !selected.example &&
-    selected.farmId !== managedFarmId
+    selected.farmId !== managedFarmId &&
+    !isSuspendedSellerOrder
       ? orderPickupStartMs(selected) <= Date.now()
       : false;
   const cancellationDateText =
@@ -323,7 +346,7 @@ export function Pedidos() {
         role="tablist"
         aria-label={t("Tipo de pedidos")}
       >
-        {(producerAllowed ? ["Compras", "Como productor"] : ["Compras"]).map(
+        {(showProducerTab ? ["Compras", "Como productor"] : ["Compras"]).map(
           (item) => (
             <button
               key={item}
@@ -345,7 +368,12 @@ export function Pedidos() {
           ),
         )}
       </div>
-      {tab === "Como productor" && (
+      {tab === "Como productor" && suspendedProducerView && (
+        <p className="pickup-notice" role="status">
+          {reviewCopy.guards.suspendedOrdersNotice}
+        </p>
+      )}
+      {tab === "Como productor" && producerAllowed && (
         <div className="pickup-scan">
           <button
             className="primary"
@@ -907,7 +935,8 @@ export function Pedidos() {
             selected.status === "Pendiente" &&
             !selected.example &&
             (selected.farmId === managedFarmId ||
-              selected.customerId === userId) && (
+              selected.customerId === userId ||
+              suspendedSellerOrders.some((o) => o.id === selected.id)) && (
               <div>
                 {cancelConfirm === selected.id ? (
                   <>

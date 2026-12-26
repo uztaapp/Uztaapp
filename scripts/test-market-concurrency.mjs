@@ -193,15 +193,36 @@ try {
   await db.query("insert into uzta_private.commission_admins values($1)", [
     admin,
   ]);
+  await db.query(
+    "insert into uzta_private.producer_terms_versions (version, active, is_draft) values ('test-approved', true, false) on conflict (version) do nothing",
+  );
+  const allDecl = JSON.stringify({
+    truthful: true,
+    meetsRequirements: true,
+    productResponsibility: true,
+    legalCompliance: true,
+    understandsPlatform: true,
+    acceptsCommission: true,
+    understandsHandling: true,
+  });
+  const proChecks = JSON.stringify({
+    activity_verified: true,
+    own_or_declared_origin: true,
+    categories_coherent: true,
+    info_reviewed: true,
+  });
   const application = (
     await as(
       seller,
-      "select public.uzta_request_producer('Tienda aislada','Baiona','Verduras','Solo pruebas') id",
+      "select public.uzta_submit_seller_application('professional','Vendedor','Tienda aislada','seller@example.test','+33 6 00 11 22 33','Baiona','Verduras','Tomates','Producción propia de prueba aislada','','Registro disponible','','test-approved',$1::jsonb) id",
+      [allDecl],
     )
   ).rows[0].id;
-  await as(admin, "select public.uzta_review_producer($1,'approved','')", [
-    application,
-  ]);
+  await as(
+    admin,
+    "select public.uzta_review_producer($1,'approved','Prueba aislada',$2::jsonb)",
+    [application, proChecks],
+  );
   await as(
     seller,
     "insert into public.uzta_producers(id,owner_id,name,location,seller_type,eusko_notes,eusko_digital) values($1,$2,'Tienda aislada','Baiona','professional',true,true)",
@@ -382,12 +403,15 @@ try {
   const request = (
     await as(
       stranger,
-      "select public.uzta_request_producer('Concurrent second','Fixture','Verduras','test') id",
+      "select public.uzta_submit_seller_application('professional','Segundo','Concurrent second','second@example.test','+33 6 11 22 33 44','Fixture','Verduras','Tomates','Producción propia de prueba aislada','','Registro disponible','','test-approved',$1::jsonb) id",
+      [allDecl],
     )
   ).rows[0].id;
-  await as(admin, "select public.uzta_review_producer($1,'approved','')", [
-    request,
-  ]);
+  await as(
+    admin,
+    "select public.uzta_review_producer($1,'approved','Prueba aislada',$2::jsonb)",
+    [request, proChecks],
+  );
   const farm2 = id(12);
   await as(
     stranger,

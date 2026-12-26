@@ -66,17 +66,15 @@ try {
     "insert into uzta_private.commission_admins(user_id) values ($1)",
     [admin],
   );
+  // Seed owner as a historical pre-M1 legacy producer application (no auth.uid()).
   const application = (
-    await asUser(
-      owner,
-      "select public.uzta_request_producer('Tienda de prueba','Bayona','Verduras','Producción propia de prueba aislada') id",
+    await db.query(
+      "insert into public.uzta_producer_applications(user_id,applicant_name,activity_name,locality,production_type,description,status,legacy,seller_mode,reason,decided_at,decided_by) values($1,'Productor local','Tienda de prueba','Bayona','Verduras','Producción propia de prueba aislada','approved',true,null,'Prueba aislada',now(),$2) returning id",
+      [owner, admin],
     )
   ).rows[0].id;
-  await asUser(
-    admin,
-    "select public.uzta_review_producer($1,'approved','Prueba aislada')",
-    [application],
-  );
+  assert.ok(application);
+  pass("historical legacy producer application seeded without modality");
   await asUser(
     owner,
     "insert into public.uzta_profiles(user_id,display_name) values($1,$2)",
@@ -799,6 +797,792 @@ try {
     "combined publication accepts only supported product fields",
   );
 
+  // ---- M1 / M2 / M3 seller applications, guards, and suspension lifecycle ----
+  const proUser = "00000000-0000-4000-8000-000000000091";
+  const privUser = "00000000-0000-4000-8000-000000000092";
+  const proFarm = "00000000-0000-4000-8000-0000000000a1";
+  const privFarm = "00000000-0000-4000-8000-0000000000a2";
+  const privVeg = "00000000-0000-4000-8000-0000000000b1";
+  const privSlot = "00000000-0000-4000-8000-0000000000c1";
+  const privOrder = "00000000-0000-4000-8000-0000000000d1";
+  await db.query("insert into auth.users(id) values ($1),($2)", [
+    proUser,
+    privUser,
+  ]);
+  const allDecl = JSON.stringify({
+    truthful: true,
+    meetsRequirements: true,
+    productResponsibility: true,
+    legalCompliance: true,
+    understandsPlatform: true,
+    acceptsCommission: true,
+    understandsHandling: true,
+  });
+  const missingDecl = JSON.stringify({
+    truthful: true,
+    meetsRequirements: true,
+    productResponsibility: false,
+    legalCompliance: true,
+    understandsPlatform: true,
+    acceptsCommission: true,
+    understandsHandling: true,
+  });
+  const submitSql =
+    "select public.uzta_submit_seller_application($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb) id";
+  // Legacy uzta_request_producer bypass is closed for both authenticated and anon roles
+  await denied(
+    () =>
+      asUser(
+        privUser,
+        "select public.uzta_request_producer('Intento bypass','Baiona','Verduras','Intento sin declaraciones')",
+      ),
+    "authenticated users cannot bypass seller declarations via uzta_request_producer",
+  );
+  await denied(
+    () =>
+      asAnon(
+        "select public.uzta_request_producer('Intento anon','Baiona','Verduras','Intento anon')",
+      ),
+    "anonymous visitors cannot call uzta_request_producer",
+  );
+  await denied(
+    () =>
+      asUser(
+        privUser,
+        "insert into public.uzta_producer_applications(user_id,activity_name,locality,production_type,description,legacy,seller_mode) values($1,'Fake legacy','Baiona','Verduras','Fake',true,null)",
+        [privUser],
+      ),
+    "authenticated users cannot forge legacy=true applications",
+  );
+  await denied(
+    () =>
+      db.query(
+        "insert into public.uzta_producer_applications(user_id,activity_name,locality,production_type,description,legacy,seller_mode) values($1,'Null mode','Baiona','Verduras','Null mode',false,null)",
+        [privUser],
+      ),
+    "non-legacy applications without seller_mode are rejected by trigger",
+  );
+
+  // Draft legal terms cannot be used to submit new applications
+  await denied(
+    () =>
+      asUser(privUser, submitSql, [
+        "private",
+        "Ane Larrea",
+        "",
+        "ane@example.test",
+        "+33 6 99 88 77 66",
+        "Baiona",
+        "Huerto doméstico",
+        "Tomates",
+        "Excedentes de huerta familiar.",
+        "Huerto de 30m2 con tomates propios.",
+        "Fotos disponibles",
+        "",
+        "draft-2026-12-26",
+        allDecl,
+      ]),
+    "seller application rejects draft legal terms version",
+  );
+
+  // Insert a test-only approved (non-draft) terms version in disposable memory DB
+  const testTerms = "test-approved-2026-12-26";
+  await db.query(
+    "insert into uzta_private.producer_terms_versions(version,active,is_draft) values($1,true,false)",
+    [testTerms],
+  );
+
+  await denied(
+    () =>
+      asAnon(submitSql, [
+        "private",
+        "Ane",
+        "",
+        "ane@example.test",
+        "600111222",
+        "Baiona",
+        "Huerta",
+        "Tomates",
+        "Excedentes de huerta familiar.",
+        "Huerto de 30m2 con tomates propios.",
+        "Fotos disponibles",
+        "",
+        testTerms,
+        allDecl,
+      ]),
+    "unauthenticated users cannot submit seller applications",
+  );
+  await denied(
+    () =>
+      asUser(privUser, submitSql, [
+        "private",
+        "Ane",
+        "",
+        "ane@example.test",
+        "600111222",
+        "Baiona",
+        "Huerta",
+        "Tomates",
+        "Excedentes de huerta familiar.",
+        "Huerto de 30m2 con tomates propios.",
+        "Fotos disponibles",
+        "",
+        testTerms,
+        missingDecl,
+      ]),
+    "seller application rejects incomplete mandatory declarations",
+  );
+  await denied(
+    () =>
+      asUser(privUser, submitSql, [
+        "private",
+        "Ane",
+        "",
+        "ane@example.test",
+        "600111222",
+        "Baiona",
+        "Huerta",
+        "Tomates",
+        "Excedentes de huerta familiar.",
+        "Huerto de 30m2 con tomates propios.",
+        "Fotos disponibles",
+        "",
+        "unknown-version",
+        allDecl,
+      ]),
+    "seller application rejects invalid terms versions",
+  );
+
+  // Strict contact validation checks (email, phone, website URL)
+  for (const [label, email, phone, url] of [
+    ["malformed email", "a@", "+33 6 00 11 22 33", ""],
+    ["punctuation-only phone", "ane@example.test", "------", ""],
+    ["empty-host URL", "ane@example.test", "+33 6 00 11 22 33", "https://"],
+    [
+      "userinfo-in-URL",
+      "ane@example.test",
+      "+33 6 00 11 22 33",
+      "https://user:pass@example.test",
+    ],
+  ]) {
+    await denied(
+      () =>
+        asUser(privUser, submitSql, [
+          "private",
+          "Ane Larrea",
+          "",
+          email,
+          phone,
+          "Baiona",
+          "Huerto doméstico",
+          "Tomates",
+          "Excedentes de huerta familiar.",
+          "Huerto de 30m2 con tomates propios.",
+          "Fotos disponibles",
+          url,
+          testTerms,
+          allDecl,
+        ]),
+      `seller application rejects ${label}`,
+    );
+  }
+
+  const proAppId = (
+    await asUser(proUser, submitSql, [
+      "professional",
+      "Mikel Etxeberria",
+      "Finca Mikel",
+      "mikel@example.test",
+      "+33 6 00 11 22 33",
+      "Ustaritz",
+      "Agricultura y miel",
+      "Verduras, miel, huevos",
+      "Explotación familiar registrada con venta directa.",
+      "",
+      "Registro agrícola disponible",
+      "https://finca.example.test",
+      testTerms,
+      allDecl,
+    ])
+  ).rows[0].id;
+  const privAppId = (
+    await asUser(privUser, submitSql, [
+      "private",
+      "Ane Larrea",
+      "",
+      "ane@example.test",
+      "+33 6 99 88 77 66",
+      "Baiona",
+      "Huerto doméstico",
+      "Tomates y manzanas",
+      "Pequeño huerto familiar sin venta comercial.",
+      "Solo excedentes de temporada de nuestro propio huerto.",
+      "Podemos enviar fotos de la huerta",
+      "",
+      testTerms,
+      allDecl,
+    ])
+  ).rows[0].id;
+  const proRow = (
+    await db.query(
+      "select accepted_at, shown_commission_bps from public.uzta_producer_applications where id=$1",
+      [proAppId],
+    )
+  ).rows[0];
+  const privRow = (
+    await db.query(
+      "select accepted_at, shown_commission_bps from public.uzta_producer_applications where id=$1",
+      [privAppId],
+    )
+  ).rows[0];
+  assert.ok(proRow.accepted_at && privRow.accepted_at);
+  assert.equal(proRow.shown_commission_bps, 300);
+  assert.equal(privRow.shown_commission_bps, 500);
+  pass("server records accepted_at and computes 3%/5% planned commission bps");
+
+  // Trigger blocks mutating legacy flag on update
+  await denied(
+    () =>
+      db.query(
+        "update public.uzta_producer_applications set legacy=true where id=$1",
+        [privAppId],
+      ),
+    "legacy flag cannot be modified on update",
+  );
+
+  // Commission config remains 0 and inactive!
+  const commCfg = (
+    await db.query(
+      "select rate_bps, commercial_reviewed, rate_bps_professional, rate_bps_private from uzta_private.commission_config where singleton",
+    )
+  ).rows[0];
+  assert.equal(commCfg.rate_bps, 0);
+  assert.equal(commCfg.commercial_reviewed, false);
+  assert.equal(commCfg.rate_bps_professional, null);
+  assert.equal(commCfg.rate_bps_private, null);
+  pass("commission_config remains 0 and unreviewed");
+
+  const proChecks = JSON.stringify({
+    activity_verified: true,
+    own_or_declared_origin: true,
+    categories_coherent: true,
+    info_reviewed: true,
+  });
+  const privChecks = JSON.stringify({
+    own_production: true,
+    genuine_surplus: true,
+    no_resale: true,
+    allowed_categories: true,
+    info_reviewed: true,
+  });
+  await denied(
+    () =>
+      asUser(
+        privUser,
+        "select public.uzta_review_producer($1,'approved','auto',$2::jsonb)",
+        [privAppId, privChecks],
+      ),
+    "applicants cannot self-approve",
+  );
+  await denied(
+    () =>
+      asUser(
+        admin,
+        "select public.uzta_review_producer($1,'needs_info','')",
+        [privAppId],
+      ),
+    "needs_info requires a reason",
+  );
+  await asUser(
+    admin,
+    "select public.uzta_review_producer($1,'needs_info','Aclara tamaño del huerto',null,'Nota interna secreta')",
+    [privAppId],
+  );
+  const myView = (
+    await asUser(
+      privUser,
+      "select public.uzta_get_my_seller_application() app",
+    )
+  ).rows[0].app;
+  assert.equal(myView.status, "needs_info");
+  assert.equal(myView.reason, "Aclara tamaño del huerto");
+  assert.equal(JSON.stringify(myView).includes("Nota interna secreta"), false);
+  pass("applicant sees needs_info reason but never internal admin notes");
+
+  await denied(
+    () =>
+      asUser(privUser, "select public.uzta_admin_application_events($1)", [
+        privAppId,
+      ]),
+    "applicants cannot read admin-only audit events",
+  );
+  await denied(
+    () =>
+      asUser(privUser, "select uzta_private.admin_application_events($1)", [
+        privAppId,
+      ]),
+    "non-admin direct call to uzta_private.admin_application_events raises 42501",
+  );
+  await denied(
+    () =>
+      asUser(
+        privUser,
+        "select public.uzta_reply_seller_application($1,'Respuesta','{\"seller_mode\":\"professional\"}'::jsonb)",
+        [privAppId],
+      ),
+    "applicant reply cannot tamper with seller_mode",
+  );
+  await denied(
+    () =>
+      asUser(
+        privUser,
+        "select public.uzta_reply_seller_application($1,'Respuesta','{\"description\":\"Corta\"}'::jsonb)",
+        [privAppId],
+      ),
+    "applicant reply enforces minimum description length (10 chars)",
+  );
+  await denied(
+    () =>
+      asUser(
+        privUser,
+        "select public.uzta_reply_seller_application($1,'Respuesta',$2::jsonb)",
+        [privAppId, JSON.stringify({ description: "x".repeat(1201) })],
+      ),
+    "applicant reply enforces maximum description length (1200 chars)",
+  );
+  await asUser(
+    privUser,
+    "select public.uzta_reply_seller_application($1,'Son 40 m2 familiares','{\"surplus_justification\":\"Huerto familiar de 40 m2 con tomates y calabacines.\"}'::jsonb)",
+    [privAppId],
+  );
+  const afterReplyRow = (
+    await db.query(
+      "select status, reason, decided_at, decided_by, applicant_reply, applicant_replied_at from public.uzta_producer_applications where id=$1",
+      [privAppId],
+    )
+  ).rows[0];
+  assert.equal(afterReplyRow.status, "pending");
+  assert.equal(afterReplyRow.reason, "");
+  assert.equal(afterReplyRow.decided_at, null);
+  assert.equal(afterReplyRow.decided_by, null);
+  assert.equal(afterReplyRow.applicant_reply, "Son 40 m2 familiares");
+  assert.ok(afterReplyRow.applicant_replied_at);
+  pass("needs_info reply clears stale decision fields while recording applicant_replied_at");
+
+  // review_producer refuses to approve inconsistent non-legacy row (missing declarations/mode)
+  const badUser = "00000000-0000-4000-8000-000000000093";
+  await db.query("insert into auth.users(id) values ($1)", [badUser]);
+  await db.exec("alter table public.uzta_producer_applications disable trigger uzta_producer_application_legacy_guard");
+  const badAppId = (
+    await db.query(
+      "insert into public.uzta_producer_applications(user_id,applicant_name,activity_name,locality,production_type,description,status,legacy,seller_mode) values($1,'Bad user','Bad row','Baiona','Verduras','Inconsistent row','pending',false,null) returning id",
+      [badUser],
+    )
+  ).rows[0].id;
+  await db.exec("alter table public.uzta_producer_applications enable trigger uzta_producer_application_legacy_guard");
+  await denied(
+    () =>
+      asUser(
+        admin,
+        "select public.uzta_review_producer($1,'approved','Intento','{\"info_reviewed\":true}'::jsonb)",
+        [badAppId],
+      ),
+    "admin cannot approve non-legacy row missing seller_mode/declarations/terms",
+  );
+
+  // approved_seller_mode() fails closed (42501) on corrupted approved non-legacy row
+  await db.query(
+    "update public.uzta_producer_applications set status='approved' where id=$1",
+    [badAppId],
+  );
+  await denied(
+    () =>
+      asUser(
+        badUser,
+        "insert into public.uzta_producers(id,owner_id,name,location) values(gen_random_uuid(),$1,'Bad Farm','Baiona')",
+        [badUser],
+      ),
+    "corrupted approved non-legacy row with NULL seller_mode fails closed on store insert",
+  );
+  await db.query("delete from public.uzta_producer_applications where id=$1", [
+    badAppId,
+  ]);
+  await db.query("delete from auth.users where id=$1", [badUser]);
+
+  await denied(
+    () =>
+      asUser(
+        admin,
+        "select public.uzta_review_producer($1,'approved','ok','{\"own_production\":true}'::jsonb)",
+        [privAppId],
+      ),
+    "admin cannot approve a private seller without complete checklist",
+  );
+  await asUser(
+    admin,
+    "select public.uzta_review_producer($1,'approved','Verificado',$2::jsonb,'Checklist ok')",
+    [privAppId, privChecks],
+  );
+  await asUser(
+    admin,
+    "select public.uzta_review_producer($1,'approved','Verificado pro',$2::jsonb,'Pro ok')",
+    [proAppId, proChecks],
+  );
+  const adminEvents = (
+    await asUser(admin, "select public.uzta_admin_application_events($1) ev", [
+      privAppId,
+    ])
+  ).rows[0].ev;
+  assert.ok(adminEvents.some((e) => e.internal_note === "Nota interna secreta"));
+  assert.ok(adminEvents.some((e) => e.reason === "Aclara tamaño del huerto" && e.to_status === "needs_info"));
+  assert.ok(adminEvents.some((e) => e.event_type === "applicant_reply"));
+  assert.ok(adminEvents.some((e) => e.checks?.no_resale === true));
+  pass("admin audit history retains original needs_info reason, internal notes, replies, and checklists");
+
+  // Seller mode lock & coordinate rounding trigger ordering
+  await denied(
+    () =>
+      asUser(
+        privUser,
+        "insert into public.uzta_producers(id,owner_id,name,location,seller_type) values($1,$2,'Huerto Ane','Baiona','professional')",
+        [privFarm, privUser],
+      ),
+    "private seller cannot create a store as professional",
+  );
+  await asUser(
+    privUser,
+    "insert into public.uzta_producers(id,owner_id,name,location,public_latitude,public_longitude) values($1,$2,'Huerto Ane','Baiona',43.49291,-1.47482)",
+    [privFarm, privUser],
+  );
+  const storedPrivFarm = (
+    await db.query(
+      "select seller_type, public_latitude, public_longitude from public.uzta_producers where id=$1",
+      [privFarm],
+    )
+  ).rows[0];
+  assert.equal(storedPrivFarm.seller_type, "private");
+  assert.equal(Number(storedPrivFarm.public_latitude), 43.49);
+  assert.equal(Number(storedPrivFarm.public_longitude), -1.47);
+  pass("private seller store locks seller_type and rounds coordinates automatically");
+  await denied(
+    () =>
+      asUser(
+        privUser,
+        "update public.uzta_producers set seller_type='professional' where id=$1",
+        [privFarm],
+      ),
+    "private seller cannot switch seller_type to professional after creation",
+  );
+
+  // Updating ONLY coordinates on a pre-existing private farm with seller_type = NULL
+  // triggers uzta_00_producer_seller_mode_guard to fill seller_type='private' and rounds coordinates
+  await db.exec("alter table public.uzta_producers disable trigger uzta_00_producer_seller_mode_guard");
+  await db.query("update public.uzta_producers set seller_type=null where id=$1", [privFarm]);
+  await db.exec("alter table public.uzta_producers enable trigger uzta_00_producer_seller_mode_guard");
+  await asUser(
+    privUser,
+    "update public.uzta_producers set public_latitude=43.51987, public_longitude=-1.49876 where id=$1",
+    [privFarm],
+  );
+  const roundedOnCoordsOnly = (
+    await db.query(
+      "select seller_type, public_latitude, public_longitude from public.uzta_producers where id=$1",
+      [privFarm],
+    )
+  ).rows[0];
+  assert.equal(roundedOnCoordsOnly.seller_type, "private");
+  assert.equal(Number(roundedOnCoordsOnly.public_latitude), 43.52);
+  assert.equal(Number(roundedOnCoordsOnly.public_longitude), -1.5);
+  pass("coordinate-only update on NULL seller_type private farm locks modality and rounds coords");
+
+  // Category guards (insert + update + RPC)
+  await asUser(
+    proUser,
+    "insert into public.uzta_producers(id,owner_id,name,location,seller_type) values($1,$2,'Finca Mikel','Ustaritz','professional')",
+    [proFarm, proUser],
+  );
+  await asUser(
+    proUser,
+    "insert into public.uzta_products(id,producer_id,name,price_cents,unit,category,stock_units) values(gen_random_uuid(),$1,'Miel de bosque',900,'unidad','Miel',5)",
+    [proFarm],
+  );
+  pass("professional producer keeps access to all allowed categories");
+  for (const forbidden of ["Huevos", "Miel", "Conservas", "Lácteos", "Carne"]) {
+    await denied(
+      () =>
+        asUser(
+          privUser,
+          "insert into public.uzta_products(id,producer_id,name,price_cents,unit,category,stock_units) values(gen_random_uuid(),$1,'No permitido',400,'unidad',$2,2)",
+          [privFarm, forbidden],
+        ),
+      `private seller cannot publish ${forbidden}`,
+    );
+  }
+  await asUser(
+    privUser,
+    "insert into public.uzta_products(id,producer_id,name,price_cents,unit,category,stock_units) values($1,$2,'Tomates',300,'kg','Verduras',4)",
+    [privVeg, privFarm],
+  );
+  await asUser(
+    privUser,
+    "update public.uzta_products set category='Frutas' where id=$1",
+    [privVeg],
+  );
+  await denied(
+    () =>
+      asUser(
+        privUser,
+        "update public.uzta_products set category='Huevos' where id=$1",
+        [privVeg],
+      ),
+    "private seller cannot reclassify existing product to excluded category",
+  );
+  await denied(
+    () =>
+      asUser(
+        privUser,
+        "select public.uzta_save_product_with_hours($1::jsonb,'[]'::jsonb)",
+        [
+          JSON.stringify({
+            id: privVeg,
+            producer_id: privFarm,
+            name: "Tomates",
+            price_cents: 300,
+            unit: "kg",
+            category: "Miel",
+            stock_units: 4,
+            active: true,
+            featured: true,
+          }),
+        ],
+      ),
+    "private seller cannot bypass category guard via RPC",
+  );
+
+  // Diagnostic helper detects pre-existing incompatible private-seller products without deleting them
+  await db.exec("alter table public.uzta_products disable trigger uzta_product_private_category_guard");
+  const legacyPrivHoney = (
+    await db.query(
+      "insert into public.uzta_products(id,producer_id,name,price_cents,unit,category,stock_units) values(gen_random_uuid(),$1,'Miel previa',800,'unidad','Miel',1) returning id",
+      [privFarm],
+    )
+  ).rows[0].id;
+  await db.exec("alter table public.uzta_products enable trigger uzta_product_private_category_guard");
+  const incompat = (
+    await db.query("select * from uzta_private.check_private_seller_incompatible_products()")
+  ).rows;
+  assert.ok(incompat.some((r) => r.product_id === legacyPrivHoney && r.category === "Miel"));
+  await db.query("delete from public.uzta_products where id=$1", [legacyPrivHoney]);
+  pass("diagnostic query detects incompatible private-seller products without deleting them");
+
+  // Suspended seller: catalog blocked, buyer retains rights, seller reads & can cancel pending order
+  // and cannot insert new order replies via RLS while reading existing replies remains intact.
+  await asUser(
+    privUser,
+    "insert into public.uzta_pickup_slots(id,producer_id,starts_at,ends_at) values($1,$2,now()+interval '2 days',now()+interval '2 days 1 hour')",
+    [privSlot, privFarm],
+  );
+  await asUser(buyer, "select public.uzta_reserve_order($1,$2,$3::jsonb,'Paso por la tarde')", [
+    privOrder,
+    privSlot,
+    JSON.stringify([{ product_id: privVeg, quantity: 2 }]),
+  ]);
+  await asUser(
+    privUser,
+    "insert into public.uzta_order_replies(order_id,body) values($1,'Perfecto, te espero')",
+    [privOrder],
+  );
+  await denied(
+    () =>
+      asUser(admin, "select public.uzta_review_producer($1,'suspended','')", [
+        privAppId,
+      ]),
+    "suspension requires a reason",
+  );
+  await asUser(
+    admin,
+    "select public.uzta_review_producer($1,'suspended','Revisión de incidencia')",
+    [privAppId],
+  );
+  assert.equal(
+    (
+      await asAnon(
+        "select id from public.uzta_products where producer_id=$1",
+        [privFarm],
+      )
+    ).rows.length,
+    0,
+  );
+  await denied(
+    () =>
+      asUser(
+        privUser,
+        "insert into public.uzta_products(id,producer_id,name,price_cents,unit,category,stock_units) values(gen_random_uuid(),$1,'Peras',250,'kg','Frutas',3)",
+        [privFarm],
+      ),
+    "suspended seller cannot publish new products",
+  );
+  await denied(
+    () =>
+      asUser(buyer, "select public.uzta_reserve_order(gen_random_uuid(),$1,$2::jsonb,'')", [
+        privSlot,
+        JSON.stringify([{ product_id: privVeg, quantity: 1 }]),
+      ]),
+    "buyers cannot place new orders with a suspended seller",
+  );
+  await denied(
+    () => asUser(privUser, "select public.uzta_complete_order($1)", [privOrder]),
+    "suspended seller cannot complete orders",
+  );
+  await denied(
+    () =>
+      asUser(
+        privUser,
+        "insert into public.uzta_order_replies(order_id,body) values($1,'Respuesta bloqueada')",
+        [privOrder],
+      ),
+    "suspended seller cannot insert new order replies via RLS",
+  );
+  assert.equal(
+    (
+      await asUser(privUser, "select body from public.uzta_order_replies where order_id=$1", [
+        privOrder,
+      ])
+    ).rows.length,
+    1,
+  );
+  assert.equal(
+    (
+      await asUser(buyer, "select body from public.uzta_order_replies where order_id=$1", [
+        privOrder,
+      ])
+    ).rows.length,
+    1,
+  );
+  assert.equal(
+    (
+      await asUser(privUser, "select id from public.uzta_orders where id=$1", [
+        privOrder,
+      ])
+    ).rows.length,
+    1,
+  );
+  assert.equal(
+    (
+      await asUser(buyer, "select id from public.uzta_orders where id=$1", [
+        privOrder,
+      ])
+    ).rows.length,
+    1,
+  );
+  // Make pickup_starts_at past to confirm suspended seller can still cancel after buyer deadline
+  await db.query("update public.uzta_orders set pickup_starts_at=now()-interval '1 hour' where id=$1", [privOrder]);
+  await asUser(privUser, "select public.uzta_cancel_order($1)", [privOrder]);
+  assert.equal(
+    (
+      await db.query(
+        "select stock_units from public.uzta_products where id=$1",
+        [privVeg],
+      )
+    ).rows[0].stock_units,
+    4,
+  );
+  assert.equal(
+    (
+      await asUser(privUser, "select id from public.uzta_orders where id=$1", [
+        privOrder,
+      ])
+    ).rows.length,
+    0,
+  );
+  pass("suspended seller reads existing replies, cannot reply, and can cancel past-deadline pending orders to restore stock");
+
+  // Re-approve private seller then test stock restoration cap overflow (99999 + 3 -> 100000 + overflow 2)
+  await asUser(
+    admin,
+    "select public.uzta_review_producer($1,'approved','Resuelto',$2::jsonb)",
+    [privAppId, privChecks],
+  );
+  const overflowProd = "00000000-0000-4000-8000-0000000000b2";
+  const overflowOrder = "00000000-0000-4000-8000-0000000000d3";
+  await asUser(
+    privUser,
+    "insert into public.uzta_products(id,producer_id,name,price_cents,unit,category,stock_units) values($1,$2,'Zanahorias',200,'kg','Verduras',99999)",
+    [overflowProd, privFarm],
+  );
+  await asUser(buyer, "select public.uzta_reserve_order($1,$2,$3::jsonb,'')", [
+    overflowOrder,
+    privSlot,
+    JSON.stringify([{ product_id: overflowProd, quantity: 3 }]),
+  ]);
+  await db.query("update public.uzta_products set stock_units=99999 where id=$1", [overflowProd]);
+  await asUser(buyer, "select public.uzta_cancel_order($1)", [overflowOrder]);
+  assert.equal(
+    (
+      await db.query("select stock_units from public.uzta_products where id=$1", [overflowProd])
+    ).rows[0].stock_units,
+    100000,
+  );
+  const overflowRec = (
+    await db.query(
+      "select overflow_units from uzta_private.stock_restoration_overflow where order_id=$1 and product_id=$2",
+      [overflowOrder, overflowProd],
+    )
+  ).rows[0];
+  assert.equal(overflowRec.overflow_units, 2);
+  pass("cancel_order caps stock at 100000 and logs exact overflow units without failing or losing units");
+
+  // Revoke private seller: revoked seller loses order visibility
+  const privOrder2 = "00000000-0000-4000-8000-0000000000d2";
+  await asUser(buyer, "select public.uzta_reserve_order($1,$2,$3::jsonb,'')", [
+    privOrder2,
+    privSlot,
+    JSON.stringify([{ product_id: privVeg, quantity: 1 }]),
+  ]);
+  await asUser(
+    admin,
+    "select public.uzta_review_producer($1,'revoked','Incumplimiento grave')",
+    [privAppId],
+  );
+  assert.equal(
+    (
+      await asUser(privUser, "select id from public.uzta_orders where id=$1", [
+        privOrder2,
+      ])
+    ).rows.length,
+    0,
+  );
+  await asUser(buyer, "select public.uzta_cancel_order($1)", [privOrder2]);
+  assert.equal(
+    (
+      await db.query(
+        "select stock_units from public.uzta_products where id=$1",
+        [privVeg],
+      )
+    ).rows[0].stock_units,
+    4,
+  );
+  pass("revoked seller cannot read orders while buyer can still cancel and restore stock");
+
+  // Legacy seller (owner) still operates with NULL seller_mode
+  await asUser(
+    owner,
+    "insert into public.uzta_products(id,producer_id,name,price_cents,unit,category,stock_units) values(gen_random_uuid(),$1,'Queso legacy',800,'unidad','Lácteos',2)",
+    [farm],
+  );
+  pass("legacy approved producer continues operating without forced modality change");
+
+  const sellerEvolutionRollback = await readFile(
+    new URL(
+      "../supabase/rollback/seller_applications_evolution.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  await assert.rejects(() => db.exec(sellerEvolutionRollback));
+  await db.exec("rollback");
+  pass("seller applications rollback refuses to discard structured seller applications");
+
   const rollback = await readFile(
     new URL(
       "../supabase/rollback/seller_types_and_product_details.sql",
@@ -810,18 +1594,113 @@ try {
   await db.exec("rollback");
   pass("schema rollback refuses to discard populated seller fields");
   await db.exec(
-    "update public.uzta_producers set seller_type=null; update public.uzta_products set description='';",
+    "drop trigger if exists uzta_00_producer_seller_mode_guard on public.uzta_producers; update public.uzta_producers set seller_type=null; update public.uzta_products set description='';",
   );
   await db.exec(rollback);
   assert.equal(
     (
       await db.query(
-        "select count(*)::int as n from information_schema.columns where table_schema='public' and column_name='seller_type'",
+        "select count(*)::int as n from information_schema.columns where table_schema='public' and table_name='uzta_producers' and column_name='seller_type'",
       )
     ).rows[0].n,
     0,
   );
   pass("schema rollback succeeds when the added fields are empty");
+
+  // Fresh disposable DB verifying clean M1-M3 rollback AND rollback data guards
+  const rbDb = new PGlite();
+  try {
+    await rbDb.exec(`create role anon nologin; create role authenticated nologin;create role service_role nologin bypassrls;
+      create schema auth; create table auth.users(id uuid primary key);
+      create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+      grant usage on schema public,auth to anon,authenticated;grant execute on function auth.uid() to anon,authenticated;
+      create schema storage;
+      create table storage.buckets(id text primary key,name text not null,public boolean not null default false,file_size_limit bigint,allowed_mime_types text[]);
+      create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text references storage.buckets(id),name text not null,unique(bucket_id,name));
+      alter table storage.objects enable row level security;
+      grant usage on schema storage to anon,authenticated;
+      grant select on storage.objects to anon,authenticated;
+      grant insert,update,delete on storage.objects to authenticated;`);
+    for (const file of (await readdir("supabase/migrations"))
+      .filter((f) => f.endsWith(".sql"))
+      .sort())
+      await rbDb.exec(await readFile(`supabase/migrations/${file}`, "utf8"));
+    const rbAsUser = (user, sql, params = []) =>
+      rbDb.transaction(async (tx) => {
+        await tx.exec("set local role authenticated");
+        await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [user]);
+        return tx.query(sql, params);
+      });
+    await rbDb.query("insert into auth.users(id) values ($1),($2),($3)", [owner, buyer, admin]);
+    await rbDb.query("insert into uzta_private.commission_admins(user_id) values ($1)", [admin]);
+    const legacyApp = (
+      await rbDb.query(
+        "insert into public.uzta_producer_applications(user_id,applicant_name,activity_name,locality,production_type,description,status,legacy,reason,decided_at,decided_by) values($1,'Old','Finca Old','Baiona','Verduras','Datos previos','approved',true,'ok',now(),$2) returning id",
+        [owner, admin],
+      )
+    ).rows[0].id;
+
+    // Refusal check 1: long reason (> 300) blocks rollback
+    await rbDb.query("update public.uzta_producer_applications set reason=$2 where id=$1", [legacyApp, "a".repeat(301)]);
+    await assert.rejects(() => rbDb.exec(sellerEvolutionRollback));
+    await rbDb.exec("rollback");
+    await rbDb.query("update public.uzta_producer_applications set reason='ok' where id=$1", [legacyApp]);
+    pass("rollback refuses when reason exceeds legacy 300-char limit");
+
+    // Refusal check 2: custom terms version blocks rollback
+    await rbDb.query("insert into uzta_private.producer_terms_versions(version,active,is_draft) values('v1-legal',true,false)");
+    await assert.rejects(() => rbDb.exec(sellerEvolutionRollback));
+    await rbDb.exec("rollback");
+    await rbDb.query("delete from uzta_private.producer_terms_versions where version='v1-legal'");
+    pass("rollback refuses when non-draft terms versions exist");
+
+    // Refusal check 3: applicant_reply blocks rollback
+    await rbDb.query("update public.uzta_producer_applications set applicant_reply='detalle' where id=$1", [legacyApp]);
+    await assert.rejects(() => rbDb.exec(sellerEvolutionRollback));
+    await rbDb.exec("rollback");
+    await rbDb.query("update public.uzta_producer_applications set applicant_reply='' where id=$1", [legacyApp]);
+    pass("rollback refuses when applicant_reply data exists");
+
+    // Now run clean rollback with only legacy data present
+    await rbDb.exec(sellerEvolutionRollback);
+    // Verify restored functions & policies work cleanly
+    const accessAfter = (await rbAsUser(owner, "select public.uzta_producer_access() acc")).rows[0].acc;
+    assert.equal(accessAfter.approved, true);
+    const reqUser = "00000000-0000-4000-8000-000000000099";
+    await rbDb.query("insert into auth.users(id) values ($1)", [reqUser]);
+    const reqId = (
+      await rbAsUser(reqUser, "select public.uzta_request_producer('Nueva','Baiona','Verduras','Huerta propia') id")
+    ).rows[0].id;
+    await rbAsUser(admin, "select public.uzta_review_producer($1,'approved','Aprobada')", [reqId]);
+    // Verify reason CHECK <= 300 restored
+    await assert.rejects(() =>
+      rbDb.query("update public.uzta_producer_applications set reason=$2 where id=$1", [reqId, "x".repeat(301)]),
+    );
+    // Verify order read, reply read/insert, and cancel_order work after rollback
+    const rbFarm = "00000000-0000-4000-8000-0000000000f1";
+    const rbProd = "00000000-0000-4000-8000-0000000000f2";
+    const rbSlot = "00000000-0000-4000-8000-0000000000f3";
+    const rbOrd = "00000000-0000-4000-8000-0000000000f4";
+    await rbAsUser(owner, "insert into public.uzta_producers(id,owner_id,name,location) values($1,$2,'Finca Old','Baiona')", [rbFarm, owner]);
+    await rbAsUser(owner, "insert into public.uzta_products(id,producer_id,name,price_cents,unit,category,stock_units) values($1,$2,'Tomate',200,'kg','Verduras',5)", [rbProd, rbFarm]);
+    await rbAsUser(owner, "insert into public.uzta_pickup_slots(id,producer_id,starts_at,ends_at) values($1,$2,now()+interval '1 day',now()+interval '1 day 1 hour')", [rbSlot, rbFarm]);
+    await rbAsUser(buyer, "select public.uzta_reserve_order($1,$2,$3::jsonb,'Hola')", [rbOrd, rbSlot, JSON.stringify([{ product_id: rbProd, quantity: 1 }])]);
+    await rbAsUser(owner, "insert into public.uzta_order_replies(order_id,body) values($1,'Ok')", [rbOrd]);
+    await rbAsUser(owner, "select public.uzta_cancel_order($1)", [rbOrd]);
+    assert.equal(
+      (await rbDb.query("select stock_units from public.uzta_products where id=$1", [rbProd])).rows[0].stock_units,
+      5,
+    );
+    // Verify no M1-M3 tables remain
+    assert.equal(
+      (await rbDb.query("select count(*)::int n from pg_tables where schemaname='uzta_private' and tablename in ('producer_application_events','producer_terms_versions','stock_restoration_overflow')")).rows[0].n,
+      0,
+    );
+    pass("clean rollback restores 3-arg RPCs, request_producer, order/reply policies, cancel_order, and legacy checks");
+  } finally {
+    await rbDb.close();
+  }
+
   console.log(
     `${checks} database checks passed. PostgreSQL memory only; Supabase stack remains untested.`,
   );

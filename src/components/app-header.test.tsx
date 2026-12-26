@@ -120,6 +120,7 @@ test.each([
   "/perfil?apartado=cuenta",
   "/productor?tienda=urki",
   "/privacidad",
+  "/vender",
   "/no-existe",
 ])(
   "shared controls retain their order and one language selector on %s",
@@ -229,6 +230,10 @@ test("direct nested menus always identify their owning section", async () => {
   expect(activeSection()).toEqual(["Perfil"]);
   await act(async () => {
     await router.navigate({ to: "/condiciones" });
+  });
+  expect(activeSection()).toEqual(["Perfil"]);
+  await act(async () => {
+    await router.navigate({ to: "/vender" });
   });
   expect(activeSection()).toEqual(["Perfil"]);
 });

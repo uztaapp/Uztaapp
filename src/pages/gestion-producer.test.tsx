@@ -18,6 +18,9 @@ vi.mock("@tanstack/react-router", () => ({
     <a href={to}>{children}</a>
   ),
 }));
+vi.mock("../components/store-location-picker", () => ({
+  default: () => <div aria-label="Mapa de ubicación" />,
+}));
 
 afterEach(() => {
   cleanup();
@@ -249,11 +252,175 @@ test.each(["es", "fr", "eu", "en"])(
       "Reserva cancelada. Las existencias han sido devueltas.",
       "Volver a publicar",
       "Producto vuelto a publicar.",
+      "Sí",
+      "¿Producto ecológico / bio?",
+      "Marcado automáticamente como ecológico según tu explotación.",
+      "Puedes cambiarlo para este producto antes de publicarlo.",
+      "En modo nube el estado ecológico por producto aún no se guarda; de momento se muestra el de tu explotación.",
     ];
     for (const key of keys) {
       const value = t(key);
       expect(value).toBeTruthy();
       if (language !== "es") expect(value).not.toBe(key);
     }
+    const expectedNo: Record<Language, string> = {
+      es: "No",
+      fr: "Non",
+      en: "No",
+      eu: "Ez",
+    };
+    expect(t("No")).toBe(expectedNo[language as Language]);
   },
 );
+
+test("Mi tienda places Producción ecológica dropdown right below farm name and saves yes/no", async () => {
+  const run = vi.fn().mockResolvedValue(true);
+  const data = seedStore();
+  data.farms[0].ecological = true;
+  data.farms[0].sellerType = "professional";
+  data.producerAccess = { approved: true, admin: false, status: "approved" };
+  render(
+    <AppContext.Provider
+      value={
+        {
+          data,
+          managedFarmId: "urki",
+          mode: "demo",
+          busy: false,
+          run,
+          show: vi.fn(),
+        } as unknown as AppContextValue
+      }
+    >
+      <Gestion section="tienda" />
+    </AppContext.Provider>,
+  );
+
+  const nameInput = screen.getByLabelText("Nombre de la explotación");
+  const ecoSelect = screen.getByLabelText(
+    "Producción ecológica",
+  ) as HTMLSelectElement;
+  const locationInput = screen.getByLabelText("Ubicación");
+  expect(ecoSelect.tagName).toBe("SELECT");
+  expect(ecoSelect).toHaveValue("yes");
+  expect(
+    Array.from(ecoSelect.options).map((option) => option.textContent),
+  ).toEqual(["Sí", "No"]);
+
+  const nameLabel = nameInput.closest("label")!;
+  const ecoLabel = ecoSelect.closest("label")!;
+  const locationLabel = locationInput.closest("label")!;
+  expect(nameLabel.nextElementSibling).toBe(ecoLabel);
+  expect(ecoLabel.nextElementSibling).toBe(locationLabel);
+
+  fireEvent.change(ecoSelect, { target: { value: "no" } });
+  fireEvent.click(screen.getByRole("button", { name: "Guardar tienda" }));
+  await waitFor(() => expect(run).toHaveBeenCalledOnce());
+  expect(run.mock.calls[0][0]).toMatchObject({
+    type: "farm",
+    value: { id: "urki", ecological: false },
+  });
+});
+
+test.each([
+  { farmEco: true, expected: "yes", override: "no", savedEco: false },
+  { farmEco: false, expected: "no", override: "yes", savedEco: true },
+])(
+  "Añadir producto shows bio banner below description and defaults from farm.ecological=$farmEco",
+  async ({ farmEco, expected, override, savedEco }) => {
+    const run = vi.fn().mockResolvedValue(true);
+    const data = seedStore();
+    data.farms[0].ecological = farmEco;
+    data.producerAccess = { approved: true, admin: false, status: "approved" };
+    render(
+      <AppContext.Provider
+        value={
+          {
+            data,
+            managedFarmId: "urki",
+            mode: "demo",
+            busy: false,
+            run,
+            show: vi.fn(),
+          } as unknown as AppContextValue
+        }
+      >
+        <Gestion section="productos" create />
+      </AppContext.Provider>,
+    );
+
+    const descriptionInput = await screen.findByLabelText(
+      "Descripción del producto",
+    );
+    const banner = screen.getByRole("group", {
+      name: "¿Producto ecológico / bio?",
+    });
+    expect(descriptionInput.closest("label")!.nextElementSibling).toBe(banner);
+
+    const bioSelect = screen.getByLabelText("¿Producto ecológico / bio?", {
+      selector: "select",
+    }) as HTMLSelectElement;
+    expect(bioSelect).toHaveValue(expected);
+    if (farmEco) {
+      expect(
+        screen.getByText(
+          "Marcado automáticamente como ecológico según tu explotación.",
+        ),
+      ).toBeInTheDocument();
+    }
+
+    fireEvent.change(bioSelect, { target: { value: override } });
+    fireEvent.change(screen.getByLabelText("Nombre"), {
+      target: { value: "Manzanas" },
+    });
+    fireEvent.change(screen.getByLabelText("Precio (€)"), {
+      target: { value: "3.00" },
+    });
+    fireEvent.change(screen.getByLabelText("Existencias"), {
+      target: { value: "5" },
+    });
+    fireEvent.change(screen.getByLabelText("Disponibilidad"), {
+      target: { value: "available" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Publicar producto" }));
+
+    await waitFor(() => expect(run).toHaveBeenCalledOnce());
+    expect(run.mock.calls[0][0]).toMatchObject({
+      type: "product",
+      value: { name: "Manzanas", ecological: savedEco },
+    });
+  },
+);
+
+test("Añadir producto in cloud mode shows farm bio status honestly without overriding", async () => {
+  const data = seedStore();
+  data.farms[0].ecological = true;
+  data.producerAccess = { approved: true, admin: false, status: "approved" };
+  render(
+    <AppContext.Provider
+      value={
+        {
+          data,
+          managedFarmId: "urki",
+          mode: "cloud",
+          busy: false,
+          run: vi.fn().mockResolvedValue(true),
+          show: vi.fn(),
+        } as unknown as AppContextValue
+      }
+    >
+      <Gestion section="productos" create />
+    </AppContext.Provider>,
+  );
+
+  const bioSelect = await screen.findByLabelText("¿Producto ecológico / bio?", {
+    selector: "select",
+  });
+  expect(bioSelect).toHaveValue("yes");
+  expect(bioSelect).toBeDisabled();
+  expect(
+    screen.getByText(
+      "En modo nube el estado ecológico por producto aún no se guarda; de momento se muestra el de tu explotación.",
+    ),
+  ).toBeInTheDocument();
+});

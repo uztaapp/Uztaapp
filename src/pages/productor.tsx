@@ -618,7 +618,7 @@ function ProductSheet({
               </div>
               <div className="producer-sheet-content">
                 <div className="producer-sheet-badges">
-                  {farm.ecological && (
+                  {(product.ecological ?? farm.ecological) && (
                     <span className="producer-sheet-bio">{t("Ecológico")}</span>
                   )}
                   <span>
@@ -710,9 +710,6 @@ function ProductSheet({
               </div>
             </div>
             <div className="producer-sheet-footer">
-              <span>
-                {quantity} {t(product.unit)} · {total}
-              </span>
               <button
                 type="button"
                 className="primary"

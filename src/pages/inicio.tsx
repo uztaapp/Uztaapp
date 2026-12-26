@@ -24,10 +24,11 @@ import { sellerPosition } from "../lib/sellers";
 import { FavoriteButton } from "../components/favorites";
 import { QuantityStepper } from "../components/quantity-stepper";
 import "./inicio.css";
-import { t, useLanguage } from "../lib/language";
+import { t, currentLanguage, useLanguage } from "../lib/language";
+import { sellCopy } from "../lib/sell-copy";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { MapPin, ChevronDown, Search } from "lucide-react";
+import { MapPin, ChevronDown, Search, Store, ArrowRight } from "lucide-react";
 import { Photo, euro, useDemo } from "../design";
 import { distanceLabel } from "../lib/nearby";
 function searchable(value: string) {
@@ -501,6 +502,23 @@ export function Inicio() {
           </div>
         ) : null}
       </section>
+      <div className="home-sell-card">
+        <div className="home-sell-copy">
+          <Store size={20} aria-hidden="true" />
+          <div>
+            <h2>{sellCopy[currentLanguage()].homeCtaTitle}</h2>
+            <p>{sellCopy[currentLanguage()].homeCtaText}</p>
+          </div>
+        </div>
+        <Link
+          className="home-sell-link"
+          to="/vender"
+          state={{ sellReturnTo: "/" }}
+        >
+          <span>{sellCopy[currentLanguage()].homeCtaButton}</span>
+          <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+      </div>
     </div>
   );
 }

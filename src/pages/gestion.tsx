@@ -4,7 +4,8 @@ import { ProductPickupHours } from "../components/product-pickup-hours";
 import { openingHoursSchema, type OpeningHours } from "../lib/opening-hours";
 import "../components/opening-hours.css";
 import { ProducerApplication } from "../components/producer-application";
-import { canManageProducer } from "../lib/producer-approval";
+import { canManageProducer, lockedSellerMode } from "../lib/producer-approval";
+import { sellerReviewCopy } from "../lib/seller-review-copy";
 import { ProductStockControl } from "../components/product-stock-control";
 import { EuskoFields } from "../components/eusko";
 import {
@@ -12,7 +13,7 @@ import {
   AvailabilityLabel,
 } from "../components/product-availability";
 import { availabilityLabel, availabilityOf } from "../lib/availability";
-import { t, useLanguage } from "../lib/language";
+import { currentLanguage, t, useLanguage } from "../lib/language";
 import {
   lazy,
   Suspense,
@@ -34,13 +35,17 @@ import {
 import { CreateStore } from "../components/create-store";
 import { ProductPhotoEditor } from "../components/product-photo-editor";
 import { ProductEditorDialog } from "../components/product-editor-dialog";
-import { Plus } from "lucide-react";
+import { Leaf, Plus } from "lucide-react";
 import type { ProductSuggestion } from "../lib/product-identification";
 import { ProductSuggestions } from "../components/product-suggestions";
 import cloudConfig from "../../config/uzta-cloud.public.json";
 import { publicPosition, validPosition } from "../lib/nearby";
 import { SellerFields } from "../components/seller-fields";
-import { sellerPosition, type SellerType } from "../lib/sellers";
+import {
+  isCategoryAllowedForSeller,
+  sellerPosition,
+  type SellerType,
+} from "../lib/sellers";
 const StoreLocationPicker = lazy(
   () => import("../components/store-location-picker"),
 );
@@ -52,15 +57,26 @@ export function Gestion({
   create?: boolean;
 }) {
   useLanguage();
+  const reviewCopy = sellerReviewCopy[currentLanguage()];
   const { data, run, show, mode, busy, managedFarmId } = useDemo();
   const farm = data.farms.find((f) => f.id === managedFarmId)!;
   const sellerTypesEnabled = mode === "demo" || cloudConfig.sellerTypesReady;
+  const lockedMode = mode === "cloud" ? lockedSellerMode(data) : null;
+  const isLegacySeller = mode === "cloud" && data.producerAccess?.legacy === true;
   const [sellerType, setSellerType] = useState<SellerType | "">(
-    farm?.sellerType ?? "",
+    lockedMode ?? farm?.sellerType ?? "",
   );
   useEffect(
-    () => setSellerType(farm?.sellerType ?? ""),
-    [farm?.id, farm?.sellerType],
+    () => setSellerType(lockedMode ?? farm?.sellerType ?? ""),
+    [farm?.id, farm?.sellerType, lockedMode],
+  );
+  const effectiveSellerType = lockedMode ?? sellerType;
+  const effectiveProductMode =
+    mode === "cloud" && !isLegacySeller
+      ? (lockedMode ?? (farm?.sellerType || null))
+      : null;
+  const availableCategories = categories.filter((cat) =>
+    isCategoryAllowedForSeller(cat, effectiveProductMode, isLegacySeller),
   );
   const [edit, setEdit] = useState<Product | null>(null);
   const [pickupHours, setPickupHours] = useState<OpeningHours | null>(null);
@@ -85,6 +101,7 @@ export function Gestion({
         crop: [0, 0, 0, 0],
         featured: true,
         active: true,
+        ecological: farm.ecological,
       });
   }, [create, farm?.id]);
   const [saved, setSaved] = useState("");
@@ -164,8 +181,13 @@ export function Gestion({
           ...farm,
           ...(avatar !== undefined ? { avatar } : {}),
           ...(cover !== undefined ? { cover } : {}),
-          ...(sellerTypesEnabled ? { sellerType: sellerType || null } : {}),
-          position: sellerPosition(position, sellerType || farm.sellerType),
+          ...(sellerTypesEnabled
+            ? { sellerType: effectiveSellerType || null }
+            : {}),
+          position: sellerPosition(
+            position,
+            effectiveSellerType || farm.sellerType,
+          ),
           name,
           nameLanguage: name === farm.name ? farm.nameLanguage : undefined,
           location: String(form.get("location")).trim(),
@@ -174,7 +196,7 @@ export function Gestion({
             description === farm.description
               ? farm.descriptionLanguage
               : undefined,
-          ecological: form.get("ecological") === "on",
+          ecological: form.get("ecological") === "yes",
           ...(euskoEnabled ? { euskoNotes: notes, euskoDigital: digital } : {}),
         },
       })
@@ -222,6 +244,17 @@ export function Gestion({
       setError("Revisa la disponibilidad y las existencias.");
       return;
     }
+    const selectedCategory = String(form.get("category")) as Product["category"];
+    if (
+      !isCategoryAllowedForSeller(
+        selectedCategory,
+        effectiveProductMode,
+        isLegacySeller,
+      )
+    ) {
+      setError(reviewCopy.guards.privateCategoryError);
+      return;
+    }
     const latest = data.products.find((item) => item.id === edit.id);
     const base = latest ? { ...latest, ...edit } : edit;
     saveLockRef.current = true;
@@ -262,6 +295,11 @@ export function Gestion({
                 : {}),
             active: form.get("active") === "on",
             featured: form.get("featured") === "on",
+            ...(mode === "demo"
+              ? { ecological: form.get("ecological") === "yes" }
+              : base.ecological !== undefined
+                ? { ecological: base.ecological }
+                : {}),
           },
         })
       ) {
@@ -494,9 +532,11 @@ export function Gestion({
               </p>
             )}
             <SellerFields
-              value={sellerType}
+              value={effectiveSellerType}
               onChange={setSellerType}
               enabled={sellerTypesEnabled}
+              locked={lockedMode !== null}
+              lockedReason={reviewCopy.guards.modeLockedNote}
             />
             <label>
               {t(
@@ -511,6 +551,17 @@ export function Gestion({
                 defaultValue={farm.name}
                 lang={farm.nameLanguage ?? ""}
               />
+            </label>
+            <label>
+              {t("Producción ecológica")}
+              <select
+                name="ecological"
+                key={`eco-${farm.id}-${farm.ecological}`}
+                defaultValue={farm.ecological ? "yes" : "no"}
+              >
+                <option value="yes">{t("Sí")}</option>
+                <option value="no">{t("No")}</option>
+              </select>
             </label>
             <label>
               {t("Ubicación")}
@@ -572,14 +623,6 @@ export function Gestion({
                 </Suspense>
               </section>
             ) : null}
-            <label className="check-label">
-              <input
-                type="checkbox"
-                name="ecological"
-                defaultChecked={farm.ecological}
-              />{" "}
-              {t("Producción ecológica")}
-            </label>
             <button className="primary">{t("Guardar tienda")}</button>
             <Link to="/productor" search={{ tienda: farm.id }}>
               {t("Ver la tienda")}
@@ -866,11 +909,64 @@ export function Gestion({
                       disabled={!sellerTypesEnabled}
                     />
                   </label>
+                  <div
+                    role="group"
+                    aria-labelledby={`product-bio-label-${edit.id}`}
+                    className={`product-bio-banner${(edit.ecological ?? farm.ecological) ? " is-bio" : ""}`}
+                  >
+                    <div className="product-bio-banner-head">
+                      <Leaf size={18} aria-hidden="true" />
+                      <label
+                        id={`product-bio-label-${edit.id}`}
+                        htmlFor={`product-bio-${edit.id}`}
+                      >
+                        {t("¿Producto ecológico / bio?")}
+                      </label>
+                      <select
+                        id={`product-bio-${edit.id}`}
+                        name="ecological"
+                        disabled={mode !== "demo"}
+                        value={
+                          (edit.ecological ?? farm.ecological) ? "yes" : "no"
+                        }
+                        onChange={(event) =>
+                          setEdit({
+                            ...edit,
+                            ecological: event.target.value === "yes",
+                          })
+                        }
+                      >
+                        <option value="yes">{t("Sí")}</option>
+                        <option value="no">{t("No")}</option>
+                      </select>
+                    </div>
+                    <p className="product-bio-banner-note">
+                      {mode !== "demo"
+                        ? t(
+                            "En modo nube el estado ecológico por producto aún no se guarda; de momento se muestra el de tu explotación.",
+                          )
+                        : !data.products.some((p) => p.id === edit.id) &&
+                            farm.ecological
+                          ? t(
+                              "Marcado automáticamente como ecológico según tu explotación.",
+                            )
+                          : t(
+                              "Puedes cambiarlo para este producto antes de publicarlo.",
+                            )}
+                    </p>
+                  </div>
                   <fieldset className="product-category-field">
                     <legend>{t("Categoría")}</legend>
                     <div className="product-category-choices">
-                      {(["Verduras", "Frutas", "Huevos"] as const).map(
-                        (category) => (
+                      {(["Verduras", "Frutas", "Huevos"] as const)
+                        .filter((category) =>
+                          isCategoryAllowedForSeller(
+                            category,
+                            effectiveProductMode,
+                            isLegacySeller,
+                          ),
+                        )
+                        .map((category) => (
                           <button
                             key={category}
                             type="button"
@@ -881,8 +977,7 @@ export function Gestion({
                           >
                             {t(category)}
                           </button>
-                        ),
-                      )}
+                        ))}
                       <select
                         aria-label={t("Categoría")}
                         name="category"
@@ -894,7 +989,7 @@ export function Gestion({
                           });
                         }}
                       >
-                        {categories.map((category) => (
+                        {availableCategories.map((category) => (
                           <option key={category} value={category}>
                             {(
                               ["Verduras", "Frutas", "Huevos"] as string[]
@@ -906,6 +1001,11 @@ export function Gestion({
                         ))}
                       </select>
                     </div>
+                    {effectiveProductMode === "private" && !isLegacySeller && (
+                      <p role="note">
+                        {reviewCopy.guards.privateCategoriesNote}
+                      </p>
+                    )}
                   </fieldset>
                 </section>
                 <section className="product-editor-section">

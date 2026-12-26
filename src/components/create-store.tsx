@@ -1,6 +1,7 @@
 import { ProducerApplication } from "./producer-application";
-import { canManageProducer } from "../lib/producer-approval";
-import { t, useLanguage } from "../lib/language";
+import { canManageProducer, lockedSellerMode } from "../lib/producer-approval";
+import { sellerReviewCopy } from "../lib/seller-review-copy";
+import { currentLanguage, t, useLanguage } from "../lib/language";
 import { useState, useRef, type FormEvent } from "react";
 import { useUzta } from "../app-context";
 import config from "../../config/uzta-cloud.public.json";
@@ -10,7 +11,11 @@ export function CreateStore() {
   useLanguage();
   const { run, busy, mode, data, managedFarmId } = useUzta();
   const enabled = mode === "demo" || config.sellerTypesReady;
-  const [sellerType, setSellerType] = useState<SellerType | "">("");
+  const lockedMode = mode === "cloud" ? lockedSellerMode(data) : null;
+  const [sellerType, setSellerType] = useState<SellerType | "">(
+    lockedMode ?? "",
+  );
+  const effectiveSellerType = lockedMode ?? sellerType;
   const id = useRef(crypto.randomUUID());
   const [error, setError] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -21,7 +26,7 @@ export function CreateStore() {
       type: "farm",
       value: {
         id: id.current,
-        ...(enabled ? { sellerType: sellerType || null } : {}),
+        ...(enabled ? { sellerType: effectiveSellerType || null } : {}),
         name: String(f.get("name")).trim(),
         location: String(f.get("location")).trim(),
         description: String(f.get("description")).trim(),
@@ -47,9 +52,11 @@ export function CreateStore() {
       </p>
       <form className="uzta-form" onSubmit={submit}>
         <SellerFields
-          value={sellerType}
+          value={effectiveSellerType}
           onChange={setSellerType}
           enabled={enabled}
+          locked={lockedMode !== null}
+          lockedReason={sellerReviewCopy[currentLanguage()].guards.modeLockedNote}
         />
         <label>
           {t(

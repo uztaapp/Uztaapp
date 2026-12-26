@@ -103,4 +103,26 @@ export const productEditorLabels: Record<
       "Izakinak aldatu dira bitartean. Eguneratu ikuspegia eta saiatu berriro.",
     ],
   "Guardando…": ["Enregistrement…", "Saving…", "Gordetzen…"],
+  "Sí": ["Oui", "Yes", "Bai"],
+  "No": ["Non", "No", "Ez"],
+  "¿Producto ecológico / bio?": [
+    "Produit bio ?",
+    "Organic product?",
+    "Produktu ekologikoa?",
+  ],
+  "Marcado automáticamente como ecológico según tu explotación.": [
+    "Défini automatiquement comme bio selon votre exploitation.",
+    "Automatically set as organic based on your farm.",
+    "Zure ustiategiaren arabera ekologiko gisa markatuta automatikoki.",
+  ],
+  "Puedes cambiarlo para este producto antes de publicarlo.": [
+    "Vous pouvez le modifier pour ce produit avant publication.",
+    "You can change it for this product before publishing.",
+    "Argitaratu aurretik produktu honetarako alda dezakezu.",
+  ],
+  "En modo nube el estado ecológico por producto aún no se guarda; de momento se muestra el de tu explotación.": [
+    "En mode cloud, le statut bio par produit n’est pas encore enregistré ; celui de votre exploitation est affiché pour le moment.",
+    "In cloud mode, per-product organic status is not yet saved; your farm’s status is shown for now.",
+    "Hodei moduan produktu bakoitzaren egoera ekologikoa ez da oraindik gordetzen; oraingoz zure ustiategikoa erakusten da.",
+  ],
 };

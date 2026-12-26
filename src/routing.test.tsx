@@ -39,6 +39,11 @@ test("client navigation updates the page title, primary heading and robots metad
     ["/productor?tienda=urki", "Ferme de l’Urki", "Ferme de l’Urki"],
     ["/privacidad", "Privacidad", "Privacidad"],
     ["/condiciones", "Condiciones de uso", "Condiciones de uso"],
+    [
+      "/vender",
+      "Vender en UZTA",
+      "Vende tu producto local directamente en tu zona",
+    ],
     ["/pedidos", "Mis pedidos", "Mis pedidos"],
     ["/pagina-inexistente", "Página no encontrada", "Página no encontrada"],
   ]) {

@@ -20,5 +20,6 @@
   "marketsReady": false,
   "producerCoversReady": true,
   "producerAvatarsReady": true,
-  "producerApprovalsReady": true
+  "producerApprovalsReady": true,
+  "sellerApplicationsV2Ready": false
 }

@@ -246,3 +246,94 @@ test("hides stock on upcoming and sold_out products and blocks unpriced totals/a
   ).toBeDisabled();
 });
 
+test("product sheet respects per-product ecological override and omits duplicate footer line", async () => {
+  const data = seedStore();
+  const farm = data.farms.find((f) => f.id === "urki")!;
+  farm.ecological = true;
+  const base = data.products.find((p) => p.id === "tomates")!;
+  data.products = [
+    {
+      ...base,
+      id: "tomates-no-bio",
+      name: "Tomates",
+      ecological: false,
+      priceCents: 200,
+      stock: 5,
+      availability: "available",
+      active: true,
+    },
+    {
+      ...base,
+      id: "peras-bio",
+      name: "Peras",
+      ecological: true,
+      priceCents: 300,
+      stock: 5,
+      availability: "available",
+      active: true,
+    },
+  ];
+  data.quantities = {};
+  data.favorites = [];
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({
+      initialEntries: ["/productor?tienda=urki"],
+    }),
+  });
+  await router.load();
+  render(<RouterProvider router={router} />);
+
+  fireEvent.click(screen.getByRole("link", { name: "Ver ficha de Tomates" }));
+  const nonBioDialog = await screen.findByRole("dialog", {
+    name: "Ficha del producto",
+  });
+  expect(within(nonBioDialog).queryByText("Ecológico")).toBeNull();
+  const footer = nonBioDialog.querySelector(".producer-sheet-footer")!;
+  expect(footer.querySelector("span")).toBeNull();
+  expect(
+    within(nonBioDialog).getByRole("button", {
+      name: /Añadir a la cesta.*2,00/,
+    }),
+  ).toBeInTheDocument();
+  fireEvent.click(
+    within(nonBioDialog).getByRole("button", { name: "Cerrar diálogo" }),
+  );
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  // When farm is non-ecological, a product marked ecological: true still shows the badge.
+  const data2 = seedStore();
+  data2.farms.find((f) => f.id === "urki")!.ecological = false;
+  data2.products = [
+    {
+      ...base,
+      id: "peras-bio",
+      name: "Peras",
+      ecological: true,
+      priceCents: 300,
+      stock: 5,
+      availability: "available",
+      active: true,
+    },
+  ];
+  data2.quantities = {};
+  data2.favorites = [];
+  cleanup();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data2));
+  const router2 = createRouter({
+    routeTree,
+    history: createMemoryHistory({
+      initialEntries: ["/productor?tienda=urki&producto=peras-bio"],
+    }),
+  });
+  await router2.load();
+  render(<RouterProvider router={router2} />);
+  const bioDialog = await screen.findByRole("dialog", {
+    name: "Ficha del producto",
+  });
+  expect(within(bioDialog).getByText("Ecológico")).toBeInTheDocument();
+});
+
+

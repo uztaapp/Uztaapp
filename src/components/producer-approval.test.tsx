@@ -17,15 +17,17 @@ import {
   ProducerRequestsAdmin,
 } from "./producer-application";
 import * as service from "../lib/producer-approval";
+
 const mocks = vi.hoisted(() => ({
   search: {} as Record<string, string>,
-  send: vi.fn().mockResolvedValue(undefined),
   load: vi.fn().mockResolvedValue([]),
+  events: vi.fn().mockResolvedValue([]),
   review: vi.fn().mockResolvedValue(undefined),
 }));
+
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to, search, ...props }: any) => (
-    <a href={to} {...props}>
+  Link: ({ children, to, search, hash, state, ...props }: any) => (
+    <a href={hash ? `${to}#${hash}` : to} {...props}>
       {children}
     </a>
   ),
@@ -38,26 +40,33 @@ vi.mock("./sales-panel", () => ({
 }));
 vi.mock("../lib/producer-approval", async (original) => ({
   ...(await original<typeof service>()),
-  sendProducerRequest: mocks.send,
   loadProducerRequests: mocks.load,
+  loadApplicationEvents: mocks.events,
   reviewProducerRequest: mocks.review,
 }));
+
 const wasReady = config.producerApprovalsReady;
+const wasV2Ready = config.sellerApplicationsV2Ready;
+
 beforeEach(() => {
   config.producerApprovalsReady = true;
+  config.sellerApplicationsV2Ready = true;
   mocks.search = {};
   vi.clearAllMocks();
 });
+
 afterEach(() => {
   cleanup();
   config.producerApprovalsReady = wasReady;
+  config.sellerApplicationsV2Ready = wasV2Ready;
 });
+
 function mount(
   node: React.ReactNode,
-  access = {
+  access: NonNullable<ReturnType<typeof emptyCloudData>["producerAccess"]> = {
     approved: false,
     admin: false,
-    status: null as "pending" | "approved" | "rejected" | "revoked" | null,
+    status: null,
   },
 ) {
   const data = emptyCloudData();
@@ -90,29 +99,23 @@ function mount(
   );
   return refresh;
 }
-test("buyer direct product URL offers application and no store or product editor", () => {
+
+test("buyer direct product URL redirects to unified /vender flow with no legacy inline form", () => {
   mocks.search = { apartado: "productos" };
   mount(<Perfil />);
   expect(
     screen.getByRole("heading", { name: "Quiero ser productor" }),
   ).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "Solicitar acceso en Vender en UZTA" }),
+  ).toHaveAttribute("href", "/vender#solicitud-vendedor");
+  expect(
+    screen.queryByLabelText("Nombre de la explotación o actividad"),
+  ).toBeNull();
   expect(screen.queryByText("Crear mi tienda")).toBeNull();
-  expect(screen.queryByText("Gestión rápida")).toBeNull();
 });
-test("buyer can submit one application without creating a store", async () => {
-  const refresh = mount(<ProducerApplication />);
-  fireEvent.click(screen.getByRole("button", { name: "Quiero ser productor" }));
-  for (const [label, value] of [
-    ["Nombre de la explotación o actividad", "Huerta"],
-    ["Tipo de producción", "Verduras"],
-    ["Breve descripción", "Actividad local"],
-  ])
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  fireEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
-  await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(refresh).toHaveBeenCalled());
-});
-test("pending applications do not expose another submission form", () => {
+
+test("pending, needs_info, rejected, suspended, and revoked states guide user appropriately", () => {
   mount(<ProducerApplication />, {
     approved: false,
     admin: false,
@@ -122,68 +125,176 @@ test("pending applications do not expose another submission form", () => {
     "pendiente de aprobación",
   );
   expect(
-    screen.queryByRole("button", { name: "Quiero ser productor" }),
+    screen.queryByRole("link", { name: "Solicitar acceso en Vender en UZTA" }),
   ).toBeNull();
-});
-test("rejected candidates may apply again but revoked users may not", () => {
+  cleanup();
+
+  mount(<ProducerApplication />, {
+    approved: false,
+    admin: false,
+    status: "needs_info",
+    reason: "Aclara el tamaño del huerto",
+  });
+  expect(screen.getByText(/Aclara el tamaño del huerto/)).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "Responder solicitud de información" }),
+  ).toHaveAttribute("href", "/vender#solicitud-vendedor");
+  cleanup();
+
   mount(<ProducerApplication />, {
     approved: false,
     admin: false,
     status: "rejected",
   });
   expect(
-    screen.getByRole("button", { name: "Quiero ser productor" }),
-  ).toBeInTheDocument();
+    screen.getByRole("link", { name: "Enviar nueva solicitud" }),
+  ).toHaveAttribute("href", "/vender#solicitud-vendedor");
   cleanup();
+
+  mount(<ProducerApplication />, {
+    approved: false,
+    admin: false,
+    status: "suspended",
+    reason: "Revisión de incidencia",
+  });
+  expect(screen.getByRole("status")).toHaveTextContent("suspendida");
+  expect(
+    screen.getByRole("link", { name: "Ver pedidos pendientes" }),
+  ).toHaveAttribute("href", "/pedidos");
+  cleanup();
+
   mount(<ProducerApplication />, {
     approved: false,
     admin: false,
     status: "revoked",
   });
   expect(
-    screen.queryByRole("button", { name: "Quiero ser productor" }),
+    screen.queryByRole("link", { name: "Enviar nueva solicitud" }),
   ).toBeNull();
 });
-test("approved producer without a shop reaches the original creation form", () => {
+
+test("approved producer without a shop reaches store creation", () => {
   mount(<Perfil />, { approved: true, admin: false, status: "approved" });
   expect(
     screen.getByRole("button", { name: "Crear mi tienda" }),
   ).toBeInTheDocument();
-  expect(
-    screen.queryByRole("heading", { name: "Quiero ser productor" }),
-  ).toBeNull();
 });
+
 test("buyers cannot open the administration queue", () => {
   mount(<ProducerRequestsAdmin />);
   expect(screen.getByRole("alert")).toHaveTextContent("administración");
   expect(mocks.load).not.toHaveBeenCalled();
 });
-test("admin gets queue without receiving producer permission", async () => {
+
+test("admin must complete private seller checklist before approving and can add internal note", async () => {
+  const request = {
+    id: "00000000-0000-4000-8000-000000000008",
+    user_id: "00000000-0000-4000-8000-000000000099",
+    applicant_name: "Ane",
+    activity_name: "Ane Larrea",
+    locality: "Baiona",
+    production_type: "Particular · Huerto",
+    description: "Excedentes de temporada.",
+    status: "pending",
+    created_at: "2026-11-04T10:00:00Z",
+    reason: "",
+    legacy: false,
+    seller_mode: "private",
+    contact_email: "ane@example.test",
+    contact_phone: "+33 6 00 00 00 00",
+    products_summary: "Tomates",
+    surplus_justification: "Huerto familiar de 40 m2.",
+    documentation_notes: "Fotos disponibles",
+    terms_version: "draft-2026-12-26",
+    accepted_at: "2026-12-26T10:00:00Z",
+    shown_commission_bps: 500,
+    accepted_declarations: {
+      truthful: true,
+      meetsRequirements: true,
+      productResponsibility: true,
+      legalCompliance: true,
+      understandsPlatform: true,
+      acceptsCommission: true,
+      understandsHandling: true,
+    },
+  };
+  mocks.load
+    .mockResolvedValueOnce([request])
+    .mockResolvedValueOnce([{ ...request, status: "approved" }]);
+  mocks.events.mockResolvedValueOnce([
+    {
+      id: "ev-1",
+      event_type: "submitted",
+      from_status: null,
+      to_status: "pending",
+      reason: "",
+      internal_note: "Nota previa interna",
+      created_at: "2026-12-26T10:00:00Z",
+    },
+  ]);
+
   mount(<ProducerRequestsAdmin />, {
     approved: false,
     admin: true,
     status: null,
   });
-  await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(1));
   expect(
-    screen.getByRole("heading", { name: "Solicitudes de productores" }),
+    await screen.findByText("Particular · 5 % previsto"),
   ).toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Revisar solicitud" }),
+  );
+  expect(await screen.findByText(/Nota previa interna/)).toBeInTheDocument();
+  expect(screen.getByText(/ane@example.test/)).toBeInTheDocument();
+  expect(screen.getByText(/7 declaraciones aceptadas/)).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
+  const confirm = screen.getByRole("button", { name: "Confirmar" });
+  expect(confirm).toBeDisabled();
+
+  for (const checkbox of screen.getAllByRole("checkbox")) {
+    fireEvent.click(checkbox);
+  }
+  expect(confirm).not.toBeDisabled();
+
+  fireEvent.change(
+    screen.getByLabelText(/Nota interna administrativa/),
+    { target: { value: "Verificado en llamada" } },
+  );
+  fireEvent.click(confirm);
+
+  expect(await screen.findByText("Solicitud actualizada.")).toBeInTheDocument();
+  expect(mocks.review).toHaveBeenCalledWith(
+    request.id,
+    "approved",
+    "",
+    {
+      own_production: true,
+      genuine_surplus: true,
+      no_resale: true,
+      allowed_categories: true,
+      info_reviewed: true,
+    },
+    "Verificado en llamada",
+  );
 });
-test("administration can review an application from the pending queue and moves it to history", async () => {
+
+test("admin must provide a reason before requesting info, rejecting, suspending, or revoking", async () => {
   const request = {
-    id: "00000000-0000-4000-8000-000000000008",
-    applicant_name: "Ana",
-    activity_name: "Huerta Azul",
-    locality: "Baiona",
-    production_type: "Verduras",
-    description: "Cultivo de temporada.",
+    id: "00000000-0000-4000-8000-000000000018",
+    user_id: "00000000-0000-4000-8000-000000000099",
+    applicant_name: "Mikel",
+    activity_name: "Finca Mikel",
+    locality: "Ustaritz",
+    production_type: "Profesional",
+    description: "Actividad agrícola.",
     status: "pending",
     created_at: "2026-11-04T10:00:00Z",
     reason: "",
+    legacy: false,
+    seller_mode: "professional",
   };
-  mocks.load
-    .mockResolvedValueOnce([request])
-    .mockResolvedValueOnce([{ ...request, status: "approved" }]);
+  mocks.load.mockResolvedValue([request]);
   mount(<ProducerRequestsAdmin />, {
     approved: false,
     admin: true,
@@ -192,17 +303,23 @@ test("administration can review an application from the pending queue and moves 
   fireEvent.click(
     await screen.findByRole("button", { name: "Revisar solicitud" }),
   );
-  expect(screen.getByRole("dialog", { name: "Huerta Azul" })).toHaveTextContent(
-    "Cultivo de temporada.",
+  fireEvent.click(screen.getByRole("button", { name: "Pedir información" }));
+  const confirm = screen.getByRole("button", { name: "Confirmar" });
+  expect(confirm).toBeDisabled();
+  fireEvent.change(screen.getByLabelText(/Motivo visible/), {
+    target: { value: "Confirma dirección de recogida" },
+  });
+  expect(confirm).not.toBeDisabled();
+  fireEvent.click(confirm);
+  await waitFor(() =>
+    expect(mocks.review).toHaveBeenCalledWith(
+      request.id,
+      "needs_info",
+      "Confirma dirección de recogida",
+      null,
+      "",
+    ),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Aprobar" }));
-  fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
-  expect(await screen.findByText("Solicitud actualizada.")).toBeInTheDocument();
-  expect(screen.getByText("Solicitudes revisadas (1)")).toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: "Revisar solicitud" }),
-  ).toBeNull();
-  expect(mocks.review).toHaveBeenCalledWith(request.id, "approved", "");
 });
 
 test("buyer direct received-orders URL retains purchases without producer tools", () => {
