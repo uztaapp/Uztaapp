@@ -546,3 +546,99 @@ test("producer delivery confirmation prevents double clicks and shows clear feed
   expect(await screen.findByText("Entrega confirmada.")).toBeInTheDocument();
 });
 
+test("producer list view uses reservationCode as heading without duplication and renders multi-product lines for pending and cancelled orders", () => {
+  vi.setSystemTime(new Date("2026-10-24T00:00:00Z"));
+  const orders: Order[] = [
+    {
+      id: "cccc3333-0000-4000-8000-000000000003",
+      farmId: "my-farm",
+      farmName: "Mi finca",
+      customerId: "c1",
+      createdAt: "2026-10-24T10:00:00Z",
+      pickup: {
+        id: "s1",
+        date: "2026-10-28",
+        start: "10:00",
+        end: "11:00",
+        startsAt: "2026-10-28T09:00:00Z",
+      },
+      message: "Llevaré caja",
+      status: "Pendiente",
+      example: false,
+      lines: [
+        {
+          productId: "p1",
+          name: "Tomates",
+          priceCents: 300,
+          unit: "kg",
+          quantity: 2,
+          crop: [0, 0, 0, 0],
+        },
+        {
+          productId: "p2",
+          name: "Huevos",
+          priceCents: 400,
+          unit: "docena",
+          quantity: 1,
+          crop: [0, 0, 0, 0],
+        },
+      ],
+    },
+    {
+      id: "dddd4444-0000-4000-8000-000000000004",
+      farmId: "my-farm",
+      farmName: "Mi finca",
+      customerId: "c2",
+      createdAt: "2026-10-24T09:00:00Z",
+      pickup: {
+        id: "s2",
+        date: "2026-10-29",
+        start: "11:00",
+        end: "12:00",
+        startsAt: "2026-10-29T10:00:00Z",
+      },
+      message: "",
+      status: "Cancelado",
+      example: false,
+      lines: [
+        {
+          productId: "p3",
+          name: "Miel",
+          priceCents: 600,
+          unit: "unidad",
+          quantity: 1,
+          crop: [0, 0, 0, 0],
+        },
+      ],
+    },
+  ];
+  mount("2026-10-28T09:00:00Z", "Pendiente", {}, {
+    userId: "owner",
+    managedFarmId: "my-farm",
+    orders,
+    search: { vista: "productor" },
+  });
+
+  const cards = screen
+    .getAllByRole("button")
+    .filter((b) => b.classList.contains("order-card"));
+  expect(cards).toHaveLength(2);
+
+  // Heading shows reservation code instead of producer's own farm name, with no duplicate reference line.
+  expect(within(cards[0]).getByRole("heading", { level: 2 })).toHaveTextContent(
+    "#CCCC3333",
+  );
+  expect(within(cards[0]).queryByText(/Número de reserva/)).toBeNull();
+  expect(within(cards[0]).queryByText("Mi finca")).toBeNull();
+  expect(within(cards[0]).getByText("2 kg Tomates")).toBeInTheDocument();
+  expect(within(cards[0]).getByText("1 docena Huevos")).toBeInTheDocument();
+  expect(within(cards[0]).getByText("Llevaré caja")).toBeInTheDocument();
+  expect(within(cards[0]).getByText("Pendiente")).toBeInTheDocument();
+
+  expect(within(cards[1]).getByRole("heading", { level: 2 })).toHaveTextContent(
+    "#DDDD4444",
+  );
+  expect(within(cards[1]).queryByText(/Número de reserva/)).toBeNull();
+  expect(within(cards[1]).getByText("1 unidad Miel")).toBeInTheDocument();
+  expect(within(cards[1]).getByText("Cancelado")).toBeInTheDocument();
+});

@@ -54,7 +54,6 @@ export function Perfil() {
   const {
     data,
     run,
-    show,
     mode,
     busy,
     signOut,
@@ -404,18 +403,11 @@ export function Perfil() {
           <span>{t("Ayuda y soporte")}</span>
           <ChevronRight />
         </button>
-        <button
-          className="profile-row"
-          onClick={() =>
-            show(
-              "UZTA no procesa pagos. Las condiciones de venta y uso comercial están pendientes de aprobación. No introduzcas datos sensibles mientras se verifica el servicio.",
-            )
-          }
-        >
-          <FileText />
+        <Link className="profile-row" to="/condiciones">
+          <FileText aria-hidden="true" />
           <span>{t("Condiciones de uso")}</span>
-          <ChevronRight />
-        </button>
+          <ChevronRight aria-hidden="true" />
+        </Link>
       </div>
       <button
         type="button"

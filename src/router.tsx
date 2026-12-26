@@ -13,6 +13,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { Privacidad } from "./pages/privacidad";
+import { Condiciones } from "./pages/condiciones";
 import {
   createRootRoute,
   createRoute,
@@ -276,8 +277,14 @@ const privacy = createRoute({
   path: "/privacidad",
   component: Privacidad,
 });
+const terms = createRoute({
+  getParentRoute: () => root,
+  path: "/condiciones",
+  component: Condiciones,
+});
 export const routeTree = root.addChildren([
   privacy,
+  terms,
   home,
   explore,
   producer,

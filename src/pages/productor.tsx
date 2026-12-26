@@ -39,6 +39,7 @@ import {
 import { Modal, Photo, euro, useDemo } from "../design";
 import {
   futureSlot,
+  hasVerifiedPrice,
   isMarketPickupSlot,
   type Farm,
   type Product,
@@ -133,14 +134,20 @@ function ProducerProfile({
   );
   const sheetProduct = products.find((product) => product.id === productId);
   const controlsDisabled = offline || !!storageError || busy;
-  const total = data.products.reduce(
-    (sum, product) =>
-      sum + product.priceCents * (data.quantities[product.id] ?? 0),
-    0,
-  );
-  const itemCount = data.products.filter(
+  const basketItems = data.products.filter(
     (product) => (data.quantities[product.id] ?? 0) > 0,
-  ).length;
+  );
+  const hasUnpricedBasketItems = basketItems.some(
+    (product) => !hasVerifiedPrice(product),
+  );
+  const total = hasUnpricedBasketItems
+    ? null
+    : basketItems.reduce(
+        (sum, product) => sum + product.priceCents * data.quantities[product.id],
+        0,
+      );
+  const totalLabel = total === null ? t("Precio no disponible") : euro(total);
+  const itemCount = basketItems.length;
   const avatar =
     farm.avatar === null ? undefined : (farm.avatar ?? farm.avatarUrl);
   const initials = farm.name
@@ -281,7 +288,10 @@ function ProducerProfile({
               <h2>{t("Productos disponibles")}</h2>
               <span>
                 {t("{count} disponibles", {
-                  count: products.filter(canReserve).length,
+                  count: products.filter(
+                    (product) =>
+                      canReserve(product) && hasVerifiedPrice(product),
+                  ).length,
                 })}
               </span>
             </div>
@@ -294,6 +304,8 @@ function ProducerProfile({
                 >
                   {(name, lang) => {
                     const quantity = data.quantities[product.id] ?? 0;
+                    const priceKnown = hasVerifiedPrice(product);
+                    const reservable = canReserve(product);
                     return (
                       <article>
                         <Link
@@ -306,10 +318,21 @@ function ProducerProfile({
                           <div className="producer-product-copy">
                             <h3 lang={lang}>{name}</h3>
                             <p className="producer-product-price">
-                              {euro(product.priceCents)}/{t(product.unit)} ·{" "}
-                              <span>{stockLabel(product)}</span>
+                              {priceKnown ? (
+                                <>
+                                  {euro(product.priceCents)}/{t(product.unit)}
+                                </>
+                              ) : (
+                                t("Precio no disponible")
+                              )}
+                              {reservable && (
+                                <>
+                                  {" · "}
+                                  <span>{stockLabel(product)}</span>
+                                </>
+                              )}
                             </p>
-                            {!canReserve(product) && (
+                            {!reservable && (
                               <AvailabilityLabel product={product} />
                             )}
                           </div>
@@ -337,7 +360,8 @@ function ProducerProfile({
                             canReduce={!controlsDisabled && quantity > 0}
                             canIncrease={
                               !controlsDisabled &&
-                              canReserve(product) &&
+                              reservable &&
+                              priceKnown &&
                               quantity < product.stock
                             }
                           />
@@ -429,7 +453,7 @@ function ProducerProfile({
             {t(itemCount === 1 ? "{count} producto" : "{count} productos", {
               count: itemCount,
             })}{" "}
-            · {euro(total)}
+            · {totalLabel}
           </span>
           <span>{t("Pago al recoger")}</span>
         </div>
@@ -438,7 +462,7 @@ function ProducerProfile({
           to="/cesta"
           aria-label={t("Ver cesta")}
         >
-          {t("Ver cesta")} · {euro(total)}
+          {t("Ver cesta")} · {totalLabel}
         </Link>
       </div>
       {sheetProduct && (
@@ -557,14 +581,19 @@ function ProductSheet({
   const submitting = useRef(false);
   const offline = useOffline();
   const { data, run, mode, busy, storageError } = useDemo();
-  const available = canReserve(product)
-    ? Math.max(0, product.stock - (data.quantities[product.id] ?? 0))
-    : 0;
+  const priceKnown = hasVerifiedPrice(product);
+  const reservable = canReserve(product);
+  const available =
+    reservable && priceKnown
+      ? Math.max(0, product.stock - (data.quantities[product.id] ?? 0))
+      : 0;
   const quantity = Math.min(requested, available);
-  const total = euro(quantity * product.priceCents);
+  const total = priceKnown
+    ? euro(quantity * product.priceCents)
+    : t("Precio no disponible");
   const disabled = offline || !!storageError || busy || adding;
   async function add() {
-    if (disabled || submitting.current || !quantity) return;
+    if (disabled || submitting.current || !quantity || !priceKnown) return;
     submitting.current = true;
     setAdding(true);
     try {
@@ -603,14 +632,18 @@ function ProductSheet({
                 {details}
                 <div className="producer-sheet-price">
                   <span>
-                    <strong>{euro(product.priceCents)}</strong> /{" "}
-                    {t(product.unit)}
+                    {priceKnown ? (
+                      <>
+                        <strong>{euro(product.priceCents)}</strong> /{" "}
+                        {t(product.unit)}
+                      </>
+                    ) : (
+                      <strong>{t("Precio no disponible")}</strong>
+                    )}
                   </span>
-                  <span>{stockLabel(product)}</span>
+                  {reservable && <span>{stockLabel(product)}</span>}
                 </div>
-                {!canReserve(product) && (
-                  <AvailabilityLabel product={product} />
-                )}
+                {!reservable && <AvailabilityLabel product={product} />}
                 <div className="producer-sheet-quantity">
                   <strong>{t("Cantidad")}</strong>
                   <QuantityStepper
@@ -683,7 +716,7 @@ function ProductSheet({
               <button
                 type="button"
                 className="primary"
-                disabled={disabled || !quantity}
+                disabled={disabled || !quantity || !priceKnown}
                 onClick={() => void add()}
               >
                 {t("Añadir a la cesta")} · {total}

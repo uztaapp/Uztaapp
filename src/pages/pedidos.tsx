@@ -26,7 +26,7 @@ import { Photo, Modal, euro, useDemo } from "../design";
 import { PickupLocation } from "../components/pickup-location";
 import { pickupDate } from "../lib/pickup-date";
 import { currentLanguage } from "../lib/language";
-import { lineTotal, type Order } from "../lib/local-model";
+import { lineTotal, type Order, type Product } from "../lib/local-model";
 
 type StatusFilter = "all" | "Pendiente" | "Completado" | "Cancelado";
 type ProducerSort = "recent" | "pickup";
@@ -68,6 +68,47 @@ function formatCancellationDate(value: string) {
     timeStyle: "short",
     timeZone: "Europe/Madrid",
   }).format(parsed);
+}
+
+function OrderLinesSummary({
+  lines,
+  products,
+  demo,
+}: {
+  lines: Order["lines"];
+  products: Product[];
+  demo: boolean;
+}) {
+  return (
+    <p className="order-lines-summary">
+      {lines.map((line, index) => {
+        const product = products.find((item) => item.id === line.productId);
+        return (
+          <ProductName
+            key={`${line.productId}-${index}`}
+            id={line.productId}
+            name={line.name}
+            description={product?.description}
+            enabled={
+              !demo &&
+              product?.active === true &&
+              product.catalogVisible !== false &&
+              product.name === line.name
+            }
+          >
+            {(displayName, lang) => (
+              <>
+                {index > 0 ? ", " : null}
+                <span lang={lang}>
+                  {line.quantity} {t(line.unit)} {displayName}
+                </span>
+              </>
+            )}
+          </ProductName>
+        );
+      })}
+    </p>
+  );
 }
 
 export function Pedidos() {
@@ -495,11 +536,11 @@ export function Pedidos() {
                         {translate(o.status)}
                       </span>
                     </div>
-                    <p className="order-lines-summary">
-                      {o.lines
-                        .map((l) => `${l.quantity} ${t(l.unit)} ${l.name}`)
-                        .join(", ")}
-                    </p>
+                    <OrderLinesSummary
+                      lines={o.lines}
+                      products={data.products}
+                      demo={mode === "demo"}
+                    />
                     {o.message.trim() && (
                       <p className="received-order-reference" lang="" translate="no">
                         {o.message.trim()}
@@ -554,9 +595,13 @@ export function Pedidos() {
                 }
               />
               <div>
-                <h2 lang="" translate="no">
-                  {o.farmName}
-                </h2>
+                {tab === "Como productor" ? (
+                  <h2>#{reservationCode(o.id)}</h2>
+                ) : (
+                  <h2 lang="" translate="no">
+                    {o.farmName}
+                  </h2>
+                )}
                 <small>
                   {new Intl.DateTimeFormat(
                     currentLanguage() === "en" ? "en-GB" : currentLanguage(),
@@ -617,28 +662,19 @@ export function Pedidos() {
               {euro(lineTotal(o.lines))}
             </p>
             {tab === "Como productor" && (
-              <p className="order-lines-summary">
-                {o.lines
-                  .map((l) => `${l.quantity} ${t(l.unit)} ${l.name}`)
-                  .join(", ")}
-              </p>
+              <OrderLinesSummary
+                lines={o.lines}
+                products={data.products}
+                demo={mode === "demo"}
+              />
             )}
             <p>
               {t("Recogida:")} {pickupDate(o.pickup.date)} · {o.pickup.start} –{" "}
               {o.pickup.end}
             </p>
-            {tab === "Como productor" ? (
-              <p className="received-order-reference">
-                {t("Número de reserva")} #{reservationCode(o.id)}
-                {o.message && (
-                  <>
-                    {" "}
-                    ·{" "}
-                    <span lang="" translate="no">
-                      {o.message}
-                    </span>
-                  </>
-                )}
+            {tab === "Como productor" && o.message.trim() ? (
+              <p className="received-order-reference" lang="" translate="no">
+                {o.message.trim()}
               </p>
             ) : null}
             <small>

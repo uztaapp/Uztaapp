@@ -118,6 +118,11 @@ export function Gestion({
     },
     [editId, sellerTypesEnabled],
   );
+  const updateStock = useCallback(
+    (id: string, stock: number, expectedStock: number) =>
+      run({ type: "product-stock", id, stock, expectedStock }),
+    [run],
+  );
 
   async function saveFarm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -321,7 +326,9 @@ export function Gestion({
   const ownOrders = data.orders.filter(
     (o) => o.farmId === farm.id && !o.example,
   );
+  const pending = ownOrders.filter((o) => o.status === "Pendiente");
   const completed = ownOrders.filter((o) => o.status === "Completado");
+  const activeOrders = ownOrders.filter((o) => o.status !== "Cancelado");
   const ownProducts = data.products.filter((p) => p.farmId === farm.id);
   const activeProducts = ownProducts.filter((p) => p.active);
   const hiddenProducts = ownProducts.filter((p) => !p.active);
@@ -340,11 +347,6 @@ export function Gestion({
       : productFilter === "withdrawn"
         ? []
         : activeProducts.filter((p) => availabilityOf(p) === productFilter);
-  const updateStock = useCallback(
-    (id: string, stock: number, expectedStock: number) =>
-      run({ type: "product-stock", id, stock, expectedStock }),
-    [run],
-  );
   async function republishProduct(product: Product) {
     if (republishLockRef.current || busy) return;
     republishLockRef.current = true;
@@ -770,7 +772,7 @@ export function Gestion({
             </div>
             <div>
               <dt>{t("Pendientes")}</dt>
-              <dd>{ownOrders.length - completed.length}</dd>
+              <dd>{pending.length}</dd>
             </div>
             <div>
               <dt>{t("Recogidas")}</dt>
@@ -780,7 +782,7 @@ export function Gestion({
               <dt>{t("Importe reservado")}</dt>
               <dd>
                 {euro(
-                  ownOrders.reduce((sum, o) => sum + lineTotal(o.lines), 0),
+                  activeOrders.reduce((sum, o) => sum + lineTotal(o.lines), 0),
                 )}
               </dd>
             </div>

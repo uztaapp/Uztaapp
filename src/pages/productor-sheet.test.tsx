@@ -1,6 +1,9 @@
 import {
   createMemoryHistory,
+  createRootRoute,
+  createRoute,
   createRouter,
+  Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
 import {
@@ -13,6 +16,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { seedStore, STORAGE_KEY } from "../lib/local-model";
+import { AppContext, type AppContextValue } from "../app-context";
+import { Productor } from "./productor";
 import { routeTree } from "../router";
 vi.mock("../components/producer-location-map", () => ({
   default: () => <div aria-label="Mapa de ubicación del productor" />,
@@ -91,3 +96,153 @@ test("the product sheet applies a provisional quantity only on add, without exce
     screen.getByLabelText("Cantidad de Tomates", { selector: "output" }),
   ).toHaveTextContent("3 kg");
 });
+
+test("hides stock on upcoming and sold_out products and blocks unpriced totals/additions", async () => {
+  const data = seedStore();
+  const base = data.products.find((p) => p.id === "tomates")!;
+  data.products = [
+    {
+      ...base,
+      id: "tomates-unpriced",
+      name: "Tomates",
+      priceCents: 0,
+      priceUnavailable: true,
+      stock: 4,
+      availability: "available",
+      active: true,
+    },
+    {
+      ...base,
+      id: "fresas-upcoming",
+      name: "Fresas",
+      priceCents: 450,
+      stock: 5,
+      availability: "upcoming",
+      active: true,
+    },
+    {
+      ...base,
+      id: "acelgas-soldout",
+      name: "Acelgas",
+      priceCents: 200,
+      stock: 0,
+      availability: "sold_out",
+      active: true,
+    },
+  ];
+  data.quantities = { "tomates-unpriced": 1 };
+
+  const root = createRootRoute({
+    component: () => (
+      <AppContext.Provider
+        value={
+          {
+            data,
+            mode: "demo",
+            busy: false,
+            storageError: "",
+            managedFarmId: null,
+            userId: null,
+            run: vi.fn().mockResolvedValue(true),
+            show: vi.fn(),
+            switchMode: vi.fn(),
+            refresh: vi.fn(),
+            signIn: vi.fn(),
+            signUp: vi.fn(),
+            signOut: vi.fn(),
+          } as unknown as AppContextValue
+        }
+      >
+        <Outlet />
+      </AppContext.Provider>
+    ),
+  });
+  const producerRoute = createRoute({
+    getParentRoute: () => root,
+    path: "/productor",
+    validateSearch: (s: Record<string, unknown>) => ({
+      tienda: typeof s.tienda === "string" ? s.tienda : undefined,
+      producto: typeof s.producto === "string" ? s.producto : undefined,
+    }),
+    component: Productor,
+  });
+  const cestaRoute = createRoute({
+    getParentRoute: () => root,
+    path: "/cesta",
+    component: () => null,
+  });
+  const router = createRouter({
+    routeTree: root.addChildren([producerRoute, cestaRoute]),
+    history: createMemoryHistory({
+      initialEntries: ["/productor?tienda=urki"],
+    }),
+  });
+  await router.load();
+  render(<RouterProvider router={router} />);
+
+  // Heading counts only reservable + verified-price products.
+  expect(screen.getByText("0 disponibles")).toBeInTheDocument();
+
+  // Floating basket bar never shows 0,00 € for an unpriced item.
+  const basketBar = screen.getByRole("link", { name: "Ver cesta" })
+    .parentElement!;
+  expect(basketBar).toHaveTextContent("Precio no disponible");
+  expect(basketBar).not.toHaveTextContent("0,00");
+
+  // Cards: upcoming & sold_out never show "Quedan {stock}".
+  expect(screen.queryByText(/Quedan 5/)).toBeNull();
+  expect(screen.queryByText(/Quedan 0/)).toBeNull();
+  expect(screen.getByText("Próximamente")).toBeInTheDocument();
+  expect(screen.getByText("Agotado")).toBeInTheDocument();
+
+  // Unpriced, upcoming, and sold_out products cannot be increased.
+  expect(
+    screen.getByRole("button", { name: "Aumentar Tomates" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Aumentar Fresas" }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole("button", { name: "Aumentar Acelgas" }),
+  ).toBeDisabled();
+
+  // Opening sheet for unpriced product blocks add and hides 0,00 €.
+  fireEvent.click(screen.getByRole("link", { name: "Ver ficha de Tomates" }));
+  const unpricedSheet = within(
+    await screen.findByRole("dialog", { name: "Ficha del producto" }),
+  );
+  expect(
+    unpricedSheet.getAllByText(/Precio no disponible/).length,
+  ).toBeGreaterThanOrEqual(2);
+  expect(unpricedSheet.queryByText(/0,00/)).toBeNull();
+  expect(
+    unpricedSheet.getByRole("button", { name: /Añadir a la cesta/ }),
+  ).toBeDisabled();
+  fireEvent.click(unpricedSheet.getByRole("button", { name: "Cerrar diálogo" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  // Opening sheet for upcoming product hides stock and disables add.
+  fireEvent.click(screen.getByRole("link", { name: "Ver ficha de Fresas" }));
+  const upcomingSheet = within(
+    await screen.findByRole("dialog", { name: "Ficha del producto" }),
+  );
+  expect(upcomingSheet.queryByText(/Quedan 5/)).toBeNull();
+  expect(upcomingSheet.getByText("Próximamente")).toBeInTheDocument();
+  expect(
+    upcomingSheet.getByRole("button", { name: /Añadir a la cesta/ }),
+  ).toBeDisabled();
+  fireEvent.click(upcomingSheet.getByRole("button", { name: "Cerrar diálogo" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  // Opening sheet for sold_out product hides stock and disables add.
+  fireEvent.click(screen.getByRole("link", { name: "Ver ficha de Acelgas" }));
+  const soldOutSheet = within(
+    await screen.findByRole("dialog", { name: "Ficha del producto" }),
+  );
+  expect(soldOutSheet.queryByText(/Quedan 0/)).toBeNull();
+  expect(soldOutSheet.getByText("Agotado")).toBeInTheDocument();
+  expect(
+    soldOutSheet.getByRole("button", { name: /Añadir a la cesta/ }),
+  ).toBeDisabled();
+});
+

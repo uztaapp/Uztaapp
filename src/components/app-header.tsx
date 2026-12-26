@@ -172,15 +172,23 @@ export function HeaderLayout({ children }: { children: ReactNode }) {
               section === "favoritos" &&
               location.state.favoriteReturnTo === "/" ? (
               <BackLink compact />
-            ) : internalProfile || pathname === "/privacidad" ? (
+            ) : internalProfile ||
+              pathname === "/privacidad" ||
+              pathname === "/condiciones" ? (
               <BackLink
                 compact
                 to="/perfil"
                 section={
-                  personal || pathname === "/privacidad" ? "cuenta" : "panel"
+                  personal ||
+                  pathname === "/privacidad" ||
+                  pathname === "/condiciones"
+                    ? "cuenta"
+                    : "panel"
                 }
                 label={
-                  personal || pathname === "/privacidad"
+                  personal ||
+                  pathname === "/privacidad" ||
+                  pathname === "/condiciones"
                     ? "Volver al perfil"
                     : "Volver al panel"
                 }

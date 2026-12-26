@@ -64,6 +64,50 @@ type SellerChoice = {
   payment: PaymentPreference;
 };
 
+function multiChoiceStorageKey(mode: string, userId: string | null) {
+  return `uzta.multiChoice.v1:${mode}:${userId ?? "guest"}`;
+}
+
+function readSavedChoices(
+  mode: string,
+  userId: string | null,
+): Record<string, SellerChoice> {
+  try {
+    const raw = sessionStorage.getItem(multiChoiceStorageKey(mode, userId));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+      return {};
+    const clean: Record<string, SellerChoice> = {};
+    for (const [farmId, entry] of Object.entries(parsed)) {
+      if (!entry || typeof entry !== "object") continue;
+      const candidate = entry as Record<string, unknown>;
+      const date = typeof candidate.date === "string" ? candidate.date : "";
+      const slot = typeof candidate.slot === "string" ? candidate.slot : "";
+      const payment: PaymentPreference =
+        candidate.payment === "EUSKO" ? "EUSKO" : "EUR";
+      if (date || slot || payment !== "EUR") clean[farmId] = { date, slot, payment };
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+function writeSavedChoices(
+  mode: string,
+  userId: string | null,
+  choices: Record<string, SellerChoice>,
+) {
+  try {
+    const key = multiChoiceStorageKey(mode, userId);
+    if (!Object.keys(choices).length) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify(choices));
+  } catch {
+    // Ignore storage unavailability or quota failures for UI draft state.
+  }
+}
+
 type ReviewSnapshot = {
   items: {
     id: string;
@@ -206,7 +250,20 @@ export function Cesta() {
   >({});
   const [refreshingReceipt, setRefreshingReceipt] = useState(false);
   const [receiptRefreshError, setReceiptRefreshError] = useState(false);
-  const [choices, setChoices] = useState<Record<string, SellerChoice>>({});
+  const [choices, setChoices] = useState<Record<string, SellerChoice>>(() =>
+    readSavedChoices(mode, userId),
+  );
+  const choicesScope = useRef(multiChoiceStorageKey(mode, userId));
+  useEffect(() => {
+    const nextScope = multiChoiceStorageKey(mode, userId);
+    if (choicesScope.current !== nextScope) {
+      choicesScope.current = nextScope;
+      setChoices(readSavedChoices(mode, userId));
+      return;
+    }
+    if (finished.current) return;
+    writeSavedChoices(mode, userId, choices);
+  }, [mode, userId, choices]);
   const [error, setError] = useState("");
   const [markerVersion, setMarkerVersion] = useState(0);
   const [checkingPending, setCheckingPending] = useState(false);
@@ -635,6 +692,7 @@ export function Cesta() {
         })
       ) {
         finished.current = true;
+        writeSavedChoices(mode, userId, {});
         setReceiptSnapshots(snapshots);
         setReceiptRefreshError(false);
         setBatchReceipt(orders);

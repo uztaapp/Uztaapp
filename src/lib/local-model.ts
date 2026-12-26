@@ -806,6 +806,10 @@ export function transition(previous: LocalStore, command: Command): LocalStore {
       const product = s.products.find((p) => p.id === line.productId);
       if (!product) throw Error("Producto no disponible.");
       product.stock += line.quantity;
+      product.availability = availabilityForStock(
+        product.availability,
+        product.stock,
+      );
     }
     order.status = "Cancelado";
   } else if (command.type === "complete") {

@@ -38,6 +38,7 @@ test("client navigation updates the page title, primary heading and robots metad
     ["/perfil", "Mi perfil", "Mi perfil"],
     ["/productor?tienda=urki", "Ferme de l’Urki", "Ferme de l’Urki"],
     ["/privacidad", "Privacidad", "Privacidad"],
+    ["/condiciones", "Condiciones de uso", "Condiciones de uso"],
     ["/pedidos", "Mis pedidos", "Mis pedidos"],
     ["/pagina-inexistente", "Página no encontrada", "Página no encontrada"],
   ]) {

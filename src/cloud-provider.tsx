@@ -43,6 +43,7 @@ export function CloudProvider({
   const current = useRef(data);
   const user = useRef<User | null>(null);
   const saving = useRef(false);
+  const blockingLoad = useRef(false);
   const epoch = useRef(0);
   const alive = useRef(true);
   function update(next: LocalStore) {
@@ -112,12 +113,16 @@ export function CloudProvider({
       subscription.subscription.unsubscribe();
     };
   }, [sessionAttempt, offline]);
-  async function refresh() {
+  async function refresh({ silent = false }: { silent?: boolean } = {}) {
     if (isOffline()) return;
     const generation = ++epoch.current;
-    setBusy(true);
-    setLoadingData(true);
+    if (!silent) {
+      blockingLoad.current = true;
+      setBusy(true);
+      setLoadingData(true);
+    }
     setError("");
+    let sessionRejected = false;
     try {
       let verified: User | null = null;
       if (session) {
@@ -126,16 +131,18 @@ export function CloudProvider({
           result.error ||
           !result.data.user ||
           result.data.user.id !== session.user.id
-        )
+        ) {
+          sessionRejected = true;
           throw Error(
             "La sesión no es válida. Cierra sesión y vuelve a entrar.",
           );
+        }
         verified = result.data.user;
       }
       if (!alive.current || generation !== epoch.current) return;
       if (verified) {
         adoptGuestCart(verified.id);
-        if (!current.current.products.length)
+        if (!silent && !current.current.products.length)
           update({ ...emptyCloudData(), ...readCloudCart(verified.id) });
       }
       const loaded = await loadCloudData(verified);
@@ -148,13 +155,20 @@ export function CloudProvider({
     } catch (e) {
       if (alive.current && generation === epoch.current) {
         setError(cloudMessage(e));
-        user.current = null;
-        setUserId(null);
-        setManagedFarmId(null);
-        restoreCatalogue();
+        if (!silent || sessionRejected) {
+          user.current = null;
+          setUserId(null);
+          setManagedFarmId(null);
+          restoreCatalogue();
+        }
       }
     } finally {
-      if (alive.current && generation === epoch.current) {
+      if (
+        alive.current &&
+        generation === epoch.current &&
+        (!silent || blockingLoad.current)
+      ) {
+        blockingLoad.current = false;
         setBusy(false);
         setLoadingData(false);
       }
@@ -162,22 +176,35 @@ export function CloudProvider({
   }
   useEffect(() => {
     if (!initialized && !offline) return;
+    const sameUser =
+      !offline &&
+      !!session &&
+      user.current !== null &&
+      user.current.id === session.user.id;
     const visibleQuantities = user.current
       ? current.current.quantities
       : undefined;
-    user.current = null;
-    setUserId(null);
-    setManagedFarmId(null);
     if (offline) {
+      user.current = null;
+      setUserId(null);
+      setManagedFarmId(null);
+      blockingLoad.current = false;
       epoch.current++;
       restoreCatalogue(visibleQuantities);
       setBusy(false);
       setLoadingData(false);
       return;
     }
+    if (sameUser) {
+      void refresh({ silent: true });
+      return;
+    }
+    user.current = null;
+    setUserId(null);
+    setManagedFarmId(null);
     if (current.current.sessionActive) update(emptyCloudData());
     void refresh();
-  }, [initialized, session?.access_token, offline]);
+  }, [initialized, session?.access_token, session?.user.id, offline]);
   async function run(command: Command) {
     if (isOffline() || usingCachedCatalogue) return false;
     if (["quantity", "remove", "message"].includes(command.type)) {
@@ -231,7 +258,11 @@ export function CloudProvider({
         return false;
       } finally {
         saving.current = false;
-        if (alive.current && generation === epoch.current) setBusy(false);
+        if (
+          alive.current &&
+          (generation === epoch.current || !blockingLoad.current)
+        )
+          setBusy(false);
       }
     }
     if (command.type === "session") {
@@ -273,7 +304,11 @@ export function CloudProvider({
       return saved;
     } finally {
       saving.current = false;
-      if (alive.current && generation === epoch.current) setBusy(false);
+      if (
+        alive.current &&
+        (generation === epoch.current || !blockingLoad.current)
+      )
+        setBusy(false);
     }
   }
   async function signIn(email: string, password: string) {

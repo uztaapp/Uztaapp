@@ -227,6 +227,10 @@ test("direct nested menus always identify their owning section", async () => {
     await router.navigate({ to: "/privacidad" });
   });
   expect(activeSection()).toEqual(["Perfil"]);
+  await act(async () => {
+    await router.navigate({ to: "/condiciones" });
+  });
+  expect(activeSection()).toEqual(["Perfil"]);
 });
 
 test("favorites back remembers Home after remount and falls back to Profile on direct access", async () => {

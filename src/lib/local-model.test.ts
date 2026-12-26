@@ -224,4 +224,49 @@ describe("UZTA local reservations", () => {
       }),
     ).toThrow(/perfil/);
   });
+
+  it("restores stock and availability on cancel without turning upcoming products available", () => {
+    const base = ready();
+    const first = base.products.find((p) => p.id === "tomates")!;
+    const second = base.products.find((p) => p.farmId === "urki" && p.id !== "tomates")!;
+    // Reserve all remaining stock of tomates (sold_out) and part of second product.
+    first.stock = 2;
+    first.availability = "available";
+    second.stock = 3;
+    second.availability = "available";
+    base.quantities = { [first.id]: 2, [second.id]: 1 };
+
+    const booked = transition(base, reserve);
+    expect(booked.products.find((p) => p.id === first.id)?.stock).toBe(0);
+    expect(booked.products.find((p) => p.id === first.id)?.availability).toBe(
+      "sold_out",
+    );
+
+    // Mark second product as upcoming before cancelling to ensure upcoming stays upcoming.
+    const withUpcoming = structuredClone(booked);
+    withUpcoming.products.find((p) => p.id === second.id)!.availability =
+      "upcoming";
+
+    const cancelled = transition(withUpcoming, {
+      type: "cancel",
+      id: reserve.id,
+    });
+    const restoredFirst = cancelled.products.find((p) => p.id === first.id)!;
+    const restoredSecond = cancelled.products.find((p) => p.id === second.id)!;
+    expect(restoredFirst.stock).toBe(2);
+    expect(restoredFirst.availability).toBe("available");
+    expect(restoredSecond.stock).toBe(3);
+    expect(restoredSecond.availability).toBe("upcoming");
+    expect(cancelled.orders.find((o) => o.id === reserve.id)?.status).toBe(
+      "Cancelado",
+    );
+
+    // Repeating cancel does not double-restore stock.
+    const cancelledAgain = transition(cancelled, {
+      type: "cancel",
+      id: reserve.id,
+    });
+    expect(cancelledAgain).toBe(cancelled);
+    expect(cancelledAgain.products.find((p) => p.id === first.id)?.stock).toBe(2);
+  });
 });

@@ -1,7 +1,8 @@
 {
-  "privacyApproved": true,
+  "privacyApproved": false,
+  "termsApproved": false,
   "controller": "Cristian Martinez",
   "country": "FR",
   "contactEmail": "uzta.app@gmail.com",
-  "updatedAt": "2026-10-28"
+  "updatedAt": "2026-12-25"
 }

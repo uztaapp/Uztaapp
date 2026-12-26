@@ -1,6 +1,7 @@
 import { pendingBatchKey } from "./checkout-receipt";
 import approvalConfig from "../../config/uzta-cloud.public.json";
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
+import { z } from "zod";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import {
   madridToUtc,
@@ -1398,7 +1399,42 @@ it("maps known Supabase P0001 errors to specific user-facing messages", () => {
   expect(cloudMessage({ code: "P0001", message: "Other error" })).toBe(
     "No se ha confirmado la operación. Revisa el stock, el productor y la franja de recogida.",
   );
+  expect(cloudMessage({ code: "PGRST202", message: "Could not find the function" })).toBe(
+    "Esta función no está disponible ahora mismo. Inténtalo más tarde.",
+  );
+  expect(cloudMessage(new Error("Failed to fetch"))).toBe(
+    "No se pudo completar la operación. Comprueba tu conexión y vuelve a intentarlo.",
+  );
+  expect(cloudMessage(new Error("Revisa la disponibilidad de los productos de la cesta."))).toBe(
+    "Revisa la disponibilidad de los productos de la cesta.",
+  );
+  expect(cloudMessage(z.object({ id: z.string().uuid() }).safeParse({ id: "bad" }).error)).toBe(
+    "Los datos recibidos no son válidos. Actualiza la pantalla y vuelve a intentarlo.",
+  );
 });
 
-
-
+it("clears pendingCheckoutKey when single reserve RPC fails with PGRST202", async () => {
+  const f = fixture();
+  writeCloudCart(USER, { quantities: { [PRODUCT]: 1 }, message: "" });
+  const { data } = await loadCloudData(user, f.api);
+  f.rpc.mockResolvedValueOnce({
+    data: null as unknown as string,
+    error: { code: "PGRST202", message: "Function not found" } as any,
+  });
+  await expect(
+    persistCloudCommand(
+      data,
+      {
+        type: "reserve",
+        id: ORDER,
+        slotId: SLOT,
+        now: "2039-01-01T00:00:00Z",
+        paymentPreference: "EUR",
+      },
+      user,
+      FARM,
+      f.api,
+    ),
+  ).rejects.toMatchObject({ code: "PGRST202" });
+  expect(localStorage.getItem(pendingCheckoutKey(USER))).toBeNull();
+});

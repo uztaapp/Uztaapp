@@ -886,4 +886,54 @@ test.each(["es", "fr", "eu", "en"])(
   },
 );
 
+test("multi-producer pickup choices persist across reload without skipping explicit review and clear after confirm", async () => {
+  sessionStorage.clear();
+  const data = fixture();
+  const other = data.farms.find(
+    (farm) =>
+      farm.id === data.products.find((p) => p.id === "huevos-poules")!.farmId,
+  )!;
+  other.slots = [
+    { id: "other-slot", date: "2040-01-03", start: "11:00", end: "12:00" },
+  ];
+  data.quantities["huevos-poules"] = 1;
+  const run = vi.fn().mockResolvedValue(true);
 
+  // First mount: pick dates and slots for both producers.
+  const first = render(wrap(data, run));
+  const [firstDate, secondDate] = screen.getAllByLabelText("Fecha de recogida");
+  const [firstSlot, secondSlot] = screen.getAllByLabelText("Franja horaria");
+  fireEvent.change(firstDate, { target: { value: "2040-01-02" } });
+  fireEvent.change(firstSlot, { target: { value: "morning" } });
+  fireEvent.change(secondDate, { target: { value: "2040-01-03" } });
+  fireEvent.change(secondSlot, { target: { value: "other-slot" } });
+  expect(
+    screen.getByRole("button", { name: "Revisar reservas" }),
+  ).toBeEnabled();
+  first.unmount();
+
+  // Simulated reload: selections are restored, but buyer must still explicitly review before confirming.
+  render(wrap(data, run));
+  expect(
+    screen.queryByRole("button", { name: "Confirmar reservas" }),
+  ).toBeNull();
+  const [restoredFirstSlot, restoredSecondSlot] =
+    screen.getAllByLabelText("Franja horaria");
+  expect(restoredFirstSlot).toHaveValue("morning");
+  expect(restoredSecondSlot).toHaveValue("other-slot");
+  const reviewBtn = screen.getByRole("button", { name: "Revisar reservas" });
+  expect(reviewBtn).toBeEnabled();
+
+  fireEvent.click(reviewBtn);
+  fireEvent.click(screen.getByRole("button", { name: "Confirmar reservas" }));
+  await screen.findByRole("heading", { name: "Reservas registradas" });
+  expect(sessionStorage.getItem("uzta.multiChoice.v1:demo:guest")).toBeNull();
+
+  // Corrupt sessionStorage draft never breaks Cesta.
+  cleanup();
+  sessionStorage.setItem("uzta.multiChoice.v1:demo:guest", "{invalid-json");
+  render(wrap(data, run));
+  expect(
+    screen.getByRole("button", { name: "Revisar reservas" }),
+  ).toBeDisabled();
+});

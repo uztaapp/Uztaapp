@@ -20,7 +20,11 @@ export function Privacidad({ preview = false }: { preview?: boolean }) {
         <p>{copy.pending}</p>
       ) : (
         <>
-          {!legal.privacyApproved && <p role="status">{copy.draft}</p>}
+          {!legal.privacyApproved && (
+            <p className="legal-draft-banner" role="status">
+              {copy.draft}
+            </p>
+          )}
           <p>
             {copy.updated}{" "}
             <time dateTime={legal.updatedAt}>
@@ -41,6 +45,11 @@ export function Privacidad({ preview = false }: { preview?: boolean }) {
             <li>
               <a href="https://supabase.com/legal/customer-resources/data-processing-addendum">
                 Supabase
+              </a>
+            </li>
+            <li>
+              <a href="https://www.cloudflare.com/cloudflare-customer-dpa/">
+                Cloudflare
               </a>
             </li>
             <li>

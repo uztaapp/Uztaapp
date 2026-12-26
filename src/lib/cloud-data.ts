@@ -180,6 +180,10 @@ export function cloudMessage(error: unknown) {
     return "Este registro ya existe. Actualiza la pantalla antes de repetir.";
   if (code === "42501")
     return "Tu cuenta no tiene permiso para realizar esta operación.";
+  if (code === "PGRST202")
+    return "Esta función no está disponible ahora mismo. Inténtalo más tarde.";
+  if (error instanceof z.ZodError)
+    return "Los datos recibidos no son válidos. Actualiza la pantalla y vuelve a intentarlo.";
   if (code === "P0001") {
     const detail = rawMessage.toLowerCase();
     if (detail.includes("eusko not accepted") || detail.includes("eusko"))
@@ -212,7 +216,15 @@ export function cloudMessage(error: unknown) {
       return "Stock insuficiente o producto no disponible.";
     return "No se ha confirmado la operación. Revisa el stock, el productor y la franja de recogida.";
   }
-  if (error instanceof Error && !("code" in error)) return error.message;
+  if (error instanceof Error && !("code" in error)) {
+    const msg = error.message.trim();
+    const isTechnical =
+      !msg ||
+      /^(failed to fetch|load failed|networkerror|network hiccup|fetch failed|typeerror|syntaxerror|aborterror|timeout)/i.test(
+        msg,
+      );
+    if (!isTechnical) return msg;
+  }
   return "No se pudo completar la operación. Comprueba tu conexión y vuelve a intentarlo.";
 }
 function check<T>(result: { data: T; error: unknown }): T {
@@ -1169,7 +1181,9 @@ export async function persistCloudCommand(
     );
     if (response.error) {
       const code = String(response.error.code ?? "");
-      if (["P0001", "42501", "23503", "22023", "22P02"].includes(code))
+      if (
+        ["P0001", "42501", "23503", "22023", "22P02", "PGRST202"].includes(code)
+      )
         localStorage.removeItem(pendingCheckoutKey(user.id));
       throw response.error;
     }

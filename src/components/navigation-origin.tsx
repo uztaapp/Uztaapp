@@ -42,7 +42,8 @@ export function NavigationOrigin({ children }: { children: ReactNode }) {
   }
   const section = valid(location.pathname)
     ? location.pathname
-    : location.pathname === "/privacidad"
+    : location.pathname === "/privacidad" ||
+        location.pathname === "/condiciones"
       ? "/perfil"
       : location.pathname === "/productor"
         ? valid(saved)

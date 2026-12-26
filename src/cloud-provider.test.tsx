@@ -754,3 +754,258 @@ test("a saved reservation returns true without a blocking modal when the post-sa
   ).toBeNull();
 });
 
+const secondAccount = {
+  id: "00000000-0000-4000-8000-000000000002",
+  email: "otra@example.test",
+};
+
+function SessionStateProbe() {
+  const value = useUzta();
+  return (
+    <>
+      <div data-testid="user-id">{value.userId ?? "none"}</div>
+      <div data-testid="farm-id">{value.managedFarmId ?? "none"}</div>
+      <div data-testid="busy">{String(value.busy)}</div>
+      <div data-testid="loading-data">{String(!!value.loadingData)}</div>
+      <div data-testid="profile-name">
+        {value.data.sessionActive ? value.data.profile.name : "Visitante"}
+      </div>
+      <div data-testid="error">{value.storageError}</div>
+    </>
+  );
+}
+
+test("silent token refresh for the same user keeps userId, managedFarmId, data, and non-blocking UI state", async () => {
+  mocks.getSession.mockResolvedValueOnce({
+    data: { session: { access_token: "token-1", user: account } },
+    error: null,
+  });
+  mocks.load.mockResolvedValueOnce({
+    data: {
+      ...emptyCloudData(),
+      sessionActive: true,
+      profile: {
+        name: "Productor Activo",
+        email: account.email,
+        location: "",
+        language: "Español",
+      },
+    },
+    managedFarmId: "farm-urki",
+  });
+  let finishRefreshUser!: (value: any) => void;
+  mocks.getUser
+    .mockResolvedValueOnce({ data: { user: account }, error: null })
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishRefreshUser = resolve;
+        }),
+    );
+
+  render(
+    <CloudProvider switchMode={() => {}}>
+      <SessionStateProbe />
+    </CloudProvider>,
+  );
+
+  await waitFor(() =>
+    expect(screen.getByTestId("user-id")).toHaveTextContent(account.id),
+  );
+  expect(screen.getByTestId("farm-id")).toHaveTextContent("farm-urki");
+  expect(screen.getByTestId("busy")).toHaveTextContent("false");
+  expect(screen.getByTestId("loading-data")).toHaveTextContent("false");
+  expect(screen.getByTestId("profile-name")).toHaveTextContent(
+    "Productor Activo",
+  );
+
+  mocks.load.mockResolvedValueOnce({
+    data: {
+      ...emptyCloudData(),
+      sessionActive: true,
+      profile: {
+        name: "Productor Activo",
+        email: account.email,
+        location: "",
+        language: "Español",
+      },
+    },
+    managedFarmId: "farm-urki",
+  });
+
+  await act(async () => {
+    mocks.callback?.("TOKEN_REFRESHED", {
+      access_token: "token-2",
+      user: account,
+    });
+  });
+
+  // While silent refresh is still in flight, identity, farm, data, and UI stay intact and non-blocking.
+  expect(screen.getByTestId("user-id")).toHaveTextContent(account.id);
+  expect(screen.getByTestId("farm-id")).toHaveTextContent("farm-urki");
+  expect(screen.getByTestId("busy")).toHaveTextContent("false");
+  expect(screen.getByTestId("loading-data")).toHaveTextContent("false");
+  expect(screen.getByTestId("profile-name")).toHaveTextContent(
+    "Productor Activo",
+  );
+
+  await act(async () => {
+    finishRefreshUser({ data: { user: account }, error: null });
+  });
+
+  await waitFor(() => expect(mocks.load).toHaveBeenCalledTimes(2));
+  expect(screen.getByTestId("user-id")).toHaveTextContent(account.id);
+  expect(screen.getByTestId("farm-id")).toHaveTextContent("farm-urki");
+  expect(screen.getByTestId("busy")).toHaveTextContent("false");
+  expect(screen.getByTestId("loading-data")).toHaveTextContent("false");
+});
+
+test("switching to a different user clears the previous identity and farm while loading the new account", async () => {
+  mocks.getSession.mockResolvedValueOnce({
+    data: { session: { access_token: "token-a", user: account } },
+    error: null,
+  });
+  mocks.load.mockResolvedValueOnce({
+    data: {
+      ...emptyCloudData(),
+      sessionActive: true,
+      profile: {
+        name: "Cuenta A",
+        email: account.email,
+        location: "",
+        language: "Español",
+      },
+    },
+    managedFarmId: "farm-a",
+  });
+  let finishUserB!: (value: any) => void;
+  mocks.getUser
+    .mockResolvedValueOnce({ data: { user: account }, error: null })
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishUserB = resolve;
+        }),
+    );
+
+  render(
+    <CloudProvider switchMode={() => {}}>
+      <SessionStateProbe />
+    </CloudProvider>,
+  );
+
+  await waitFor(() =>
+    expect(screen.getByTestId("user-id")).toHaveTextContent(account.id),
+  );
+  expect(screen.getByTestId("farm-id")).toHaveTextContent("farm-a");
+
+  mocks.load.mockResolvedValueOnce({
+    data: {
+      ...emptyCloudData(),
+      sessionActive: true,
+      profile: {
+        name: "Cuenta B",
+        email: secondAccount.email,
+        location: "",
+        language: "Español",
+      },
+    },
+    managedFarmId: null,
+  });
+
+  await act(async () => {
+    mocks.callback?.("SIGNED_IN", {
+      access_token: "token-b",
+      user: secondAccount,
+    });
+  });
+
+  // Real identity change must immediately clear previous user/farm and show loading.
+  expect(screen.getByTestId("user-id")).toHaveTextContent("none");
+  expect(screen.getByTestId("farm-id")).toHaveTextContent("none");
+  expect(screen.getByTestId("busy")).toHaveTextContent("true");
+  expect(screen.getByTestId("loading-data")).toHaveTextContent("true");
+  expect(screen.getByTestId("profile-name")).toHaveTextContent("Visitante");
+
+  await act(async () => {
+    finishUserB({ data: { user: secondAccount }, error: null });
+  });
+
+  await waitFor(() =>
+    expect(screen.getByTestId("user-id")).toHaveTextContent(secondAccount.id),
+  );
+  expect(screen.getByTestId("farm-id")).toHaveTextContent("none");
+  expect(screen.getByTestId("profile-name")).toHaveTextContent("Cuenta B");
+  expect(screen.getByTestId("busy")).toHaveTextContent("false");
+});
+
+test("transient data error during silent token refresh preserves identity and farm, while rejected session clears them", async () => {
+  mocks.getSession.mockResolvedValueOnce({
+    data: { session: { access_token: "token-1", user: account } },
+    error: null,
+  });
+  mocks.load
+    .mockResolvedValueOnce({
+      data: {
+        ...emptyCloudData(),
+        sessionActive: true,
+        profile: {
+          name: "Productor Activo",
+          email: account.email,
+          location: "",
+          language: "Español",
+        },
+      },
+      managedFarmId: "farm-urki",
+    })
+    .mockRejectedValueOnce(new Error("Network hiccup"));
+
+  render(
+    <CloudProvider switchMode={() => {}}>
+      <SessionStateProbe />
+    </CloudProvider>,
+  );
+
+  await waitFor(() =>
+    expect(screen.getByTestId("user-id")).toHaveTextContent(account.id),
+  );
+  expect(screen.getByTestId("farm-id")).toHaveTextContent("farm-urki");
+
+  // Transient error after verified getUser() keeps identity, farm, and data.
+  await act(async () => {
+    mocks.callback?.("TOKEN_REFRESHED", {
+      access_token: "token-2",
+      user: account,
+    });
+  });
+
+  await waitFor(() =>
+    expect(screen.getByTestId("error")).not.toHaveTextContent(/^$/),
+  );
+  expect(screen.getByTestId("user-id")).toHaveTextContent(account.id);
+  expect(screen.getByTestId("farm-id")).toHaveTextContent("farm-urki");
+  expect(screen.getByTestId("profile-name")).toHaveTextContent(
+    "Productor Activo",
+  );
+  expect(screen.getByTestId("busy")).toHaveTextContent("false");
+
+  // Explicitly rejected token MUST clear identity and farm for security.
+  mocks.getUser.mockResolvedValueOnce({
+    data: { user: null },
+    error: { message: "invalid token" },
+  });
+  await act(async () => {
+    mocks.callback?.("TOKEN_REFRESHED", {
+      access_token: "token-invalid",
+      user: account,
+    });
+  });
+
+  await waitFor(() =>
+    expect(screen.getByTestId("user-id")).toHaveTextContent("none"),
+  );
+  expect(screen.getByTestId("farm-id")).toHaveTextContent("none");
+  expect(screen.getByTestId("profile-name")).toHaveTextContent("Visitante");
+  expect(screen.getByTestId("error")).toHaveTextContent(/sesión no es válida/i);
+  expect(screen.getByTestId("busy")).toHaveTextContent("false");
+});
