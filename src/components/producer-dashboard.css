@@ -150,17 +150,17 @@
 .dashboard-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0 0 16px;
+  gap: 10px;
+  margin: 0 0 12px;
 }
 .metric {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 14px;
-  gap: 5px;
-  border-radius: 14px;
-  min-height: 116px;
+  flex-direction: row;
+  align-items: center;
+  padding: 10px 12px;
+  gap: 10px;
+  border-radius: 12px;
+  min-height: 0;
   min-width: 0;
   background: #eaf3eb;
 }
@@ -172,16 +172,23 @@
   border-radius: 50%;
   background: #d5ebdc;
   color: #176442;
+  flex-shrink: 0;
+}
+.metric-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
 }
 .metric strong {
-  font-size: 25px;
+  font-size: 20px;
   font-variant-numeric: tabular-nums;
-  line-height: 1.15;
+  line-height: 1.1;
 }
-.metric > span:last-child {
+.metric-label {
   font-size: 12px;
-  line-height: 1.35;
-  max-width: 20ch;
+  line-height: 1.25;
+  overflow-wrap: break-word;
 }
 .metric.orange {
   background: #fff3e2;
@@ -405,18 +412,41 @@
     padding: 4px 16px 16px;
   }
   .dashboard-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 9px;
-  }
-  .dashboard-metrics .metric:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
   }
   .metric {
-    padding: 12px 14px;
-    min-height: 120px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "icon value"
+      "label label";
+    align-items: center;
+    gap: 4px 6px;
+    padding: 9px 8px;
+    min-height: 0;
+  }
+  .metric-icon {
+    grid-area: icon;
+    width: 26px;
+    height: 26px;
+  }
+  .metric-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+  .metric-body {
+    display: contents;
   }
   .metric strong {
-    font-size: 23px;
+    grid-area: value;
+    font-size: 19px;
+    line-height: 1;
+  }
+  .metric-label {
+    grid-area: label;
+    font-size: 11px;
+    line-height: 1.2;
   }
   .activity-intro {
     margin: 6px 0 16px;

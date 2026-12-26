@@ -232,10 +232,12 @@ function ProducerActivity({
             className={`metric ${color}`}
           >
             <span className="metric-icon">
-              <Icon size={22} aria-hidden="true" />
+              <Icon size={18} aria-hidden="true" />
             </span>
-            <strong>{value}</strong>
-            <span>{t(label)}</span>
+            <span className="metric-body">
+              <strong>{value}</strong>
+              <span className="metric-label">{t(label)}</span>
+            </span>
           </Link>
         ))}
       </div>
