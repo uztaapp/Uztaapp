@@ -38,6 +38,7 @@ import { ProductEditorDialog } from "../components/product-editor-dialog";
 import { Leaf, Plus } from "lucide-react";
 import type { ProductSuggestion } from "../lib/product-identification";
 import { ProductSuggestions } from "../components/product-suggestions";
+import { generateProductTranslations } from "../components/product-text";
 import cloudConfig from "../../config/uzta-cloud.public.json";
 import { publicPosition, validPosition } from "../lib/nearby";
 import { SellerFields } from "../components/seller-fields";
@@ -257,6 +258,16 @@ export function Gestion({
     }
     const latest = data.products.find((item) => item.id === edit.id);
     const base = latest ? { ...latest, ...edit } : edit;
+    const nextName = capitalizeProductName(String(form.get("name")));
+    const nextDescription = sellerTypesEnabled
+      ? String(form.get("productDescription") ?? base.description ?? "").trim()
+      : (latest?.description ?? "");
+    const nextActive = form.get("active") === "on";
+    const textChanged =
+      !latest ||
+      latest.name.trim() !== nextName.trim() ||
+      (latest.description ?? "").trim() !== nextDescription.trim();
+    const activated = Boolean(latest && !latest.active && nextActive);
     saveLockRef.current = true;
     try {
       if (
@@ -267,14 +278,12 @@ export function Gestion({
             ...base,
             ...(sellerTypesEnabled
               ? {
-                  description: String(
-                    form.get("productDescription") ?? base.description ?? "",
-                  ).trim(),
+                  description: nextDescription,
                 }
               : latest?.description !== undefined
                 ? { description: latest.description }
                 : {}),
-            name: capitalizeProductName(String(form.get("name"))),
+            name: nextName,
             priceCents: Math.round(price * 100),
             unit: String(form.get("unit")) as Product["unit"],
             category: String(form.get("category")) as Product["category"],
@@ -293,7 +302,7 @@ export function Gestion({
                     expectedAvailableOn: latest.expectedAvailableOn ?? null,
                   }
                 : {}),
-            active: form.get("active") === "on",
+            active: nextActive,
             featured: form.get("featured") === "on",
             ...(mode === "demo"
               ? { ecological: form.get("ecological") === "yes" }
@@ -303,6 +312,9 @@ export function Gestion({
           },
         })
       ) {
+        if (mode === "cloud" && nextActive && (textChanged || activated)) {
+          void generateProductTranslations(base.id);
+        }
         setError("");
         setEdit(null);
         setSaved("Producto guardado.");
@@ -393,7 +405,16 @@ export function Gestion({
     try {
       const latest =
         data.products.find((item) => item.id === product.id) ?? product;
+      if (latest.catalogVisible === false) {
+        setError(
+          "El producto de prueba heredado está oculto del catálogo. Crea un producto real nuevo.",
+        );
+        return;
+      }
       if (await run({ type: "product", value: { ...latest, active: true } })) {
+        if (mode === "cloud") {
+          void generateProductTranslations(latest.id);
+        }
         setSaved("Producto vuelto a publicar.");
       }
     } finally {
@@ -429,6 +450,13 @@ export function Gestion({
             <p className="management-product-description" lang="" translate="no">
               {p.description.trim()}
             </p>
+          )}
+          {p.catalogVisible === false && (
+            <small className="subtle">
+              {t(
+                "El producto de prueba heredado está oculto del catálogo. Crea un producto real nuevo.",
+              )}
+            </small>
           )}
         </div>
         <div className="management-product-actions">
@@ -482,15 +510,6 @@ export function Gestion({
           {farm.name}
         </span>
       </p>
-      {data.products.some(
-        (p) => p.farmId === farm.id && p.catalogVisible === false,
-      ) && (
-        <p role="status">
-          {t(
-            "El producto de prueba heredado está oculto del catálogo. Crea un producto real nuevo.",
-          )}
-        </p>
-      )}
       {saved ? (
         <p role="status" className="success">
           {t(saved)}
@@ -851,6 +870,13 @@ export function Gestion({
             onSubmit={saveProduct}
           >
             <fieldset disabled={busy}>
+              {edit.catalogVisible === false && (
+                <p role="status">
+                  {t(
+                    "El producto de prueba heredado está oculto del catálogo. Crea un producto real nuevo.",
+                  )}
+                </p>
+              )}
               <div className="product-editor-fields">
                 {mode === "demo" || cloudConfig.productPhotosReady ? (
                   <ProductPhotoEditor

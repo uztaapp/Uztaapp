@@ -11,8 +11,8 @@
     "test": "vitest run",
     "check:isolation": "node scripts/check-isolation.mjs",
     "test:db": "node scripts/verify-database.mjs",
-    "format": "prettier --write src scripts server api supabase/functions vite.config.ts vitest.config.ts vercel.json package.json",
-    "format:check": "prettier --check src scripts server api supabase/functions vite.config.ts vitest.config.ts vercel.json package.json",
+    "format": "prettier --write src scripts server supabase/functions vite.config.ts vitest.config.ts package.json",
+    "format:check": "prettier --check src scripts server supabase/functions vite.config.ts vitest.config.ts package.json",
     "test:adapter": "node --test server/local-supabase.test.mjs server/uzta-cloud.test.mjs",
     "test:ai": "node --test server/product-identification.test.mjs",
     "check:local": "node scripts/local-preflight.mjs",
@@ -52,6 +52,9 @@
     "typescript": "5.9.3",
     "vite": "8.3.5",
     "vitest": "4.1.12"
+  },
+  "overrides": {
+    "ws": "8.23.4"
   },
   "engines": {
     "node": "24.x",

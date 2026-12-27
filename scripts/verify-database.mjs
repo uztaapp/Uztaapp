@@ -964,6 +964,12 @@ try {
       "+33 6 00 11 22 33",
       "https://user:pass@example.test",
     ],
+    [
+      "out-of-range-port-URL",
+      "ane@example.test",
+      "+33 6 00 11 22 33",
+      "https://finca.example.test:99999/tienda",
+    ],
   ]) {
     await denied(
       () =>
@@ -1000,7 +1006,7 @@ try {
       "Explotación familiar registrada con venta directa.",
       "",
       "Registro agrícola disponible",
-      "https://finca.example.test",
+      "https://finca.example.test:8080/tienda",
       testTerms,
       allDecl,
     ])
@@ -1169,44 +1175,101 @@ try {
   assert.ok(afterReplyRow.applicant_replied_at);
   pass("needs_info reply clears stale decision fields while recording applicant_replied_at");
 
-  // review_producer refuses to approve inconsistent non-legacy row (missing declarations/mode)
+  // Full 900-char applicant_reply must be preserved in producer_application_events.reason without truncation
+  const longReply = "Detalle completo del huerto. " + "r".repeat(870);
+  assert.ok(longReply.length > 500 && longReply.length <= 1000);
+  await asUser(
+    admin,
+    "select public.uzta_review_producer($1,'needs_info','Confirma variedad',null,'')",
+    [proAppId],
+  );
+  await asUser(
+    proUser,
+    "select public.uzta_reply_seller_application($1,$2,'{}'::jsonb)",
+    [proAppId, longReply],
+  );
+  const proEvents = (
+    await asUser(admin, "select public.uzta_admin_application_events($1) ev", [
+      proAppId,
+    ])
+  ).rows[0].ev;
+  assert.ok(
+    proEvents.some(
+      (e) => e.event_type === "applicant_reply" && e.reason === longReply,
+    ),
+  );
+  pass("applicant_reply up to 1000 chars is preserved intact in audit timeline");
+
+  // Non-legacy seller_mode cannot be NULL via INSERT (even with trigger disabled) or UPDATE (trigger + CHECK)
   const badUser = "00000000-0000-4000-8000-000000000093";
   await db.query("insert into auth.users(id) values ($1)", [badUser]);
   await db.exec("alter table public.uzta_producer_applications disable trigger uzta_producer_application_legacy_guard");
-  const badAppId = (
+  await denied(
+    () =>
+      db.query(
+        "insert into public.uzta_producer_applications(user_id,applicant_name,activity_name,locality,production_type,description,status,legacy,seller_mode) values($1,'Bad user','Bad row','Baiona','Verduras','Inconsistent row','pending',false,null)",
+        [badUser],
+      ),
+    "table CHECK rejects non-legacy INSERT with NULL seller_mode even when trigger is disabled",
+  );
+  await db.exec("alter table public.uzta_producer_applications enable trigger uzta_producer_application_legacy_guard");
+  await denied(
+    () =>
+      db.query(
+        "update public.uzta_producer_applications set seller_mode=null where id=$1",
+        [privAppId],
+      ),
+    "UPDATE cannot clear seller_mode to NULL on a non-legacy application",
+  );
+
+  // review_producer refuses to approve non-legacy row missing consent OR referencing a draft terms version
+  const draftBadId = (
     await db.query(
-      "insert into public.uzta_producer_applications(user_id,applicant_name,activity_name,locality,production_type,description,status,legacy,seller_mode) values($1,'Bad user','Bad row','Baiona','Verduras','Inconsistent row','pending',false,null) returning id",
-      [badUser],
+      "insert into public.uzta_producer_applications(user_id,applicant_name,activity_name,locality,production_type,description,status,legacy,seller_mode,terms_version,accepted_at,accepted_declarations) values($1,'Draft user','Draft row','Baiona','Verduras','Draft terms row','pending',false,'private','draft-2026-12-26',now(),$2::jsonb) returning id",
+      [badUser, allDecl],
     )
   ).rows[0].id;
-  await db.exec("alter table public.uzta_producer_applications enable trigger uzta_producer_application_legacy_guard");
   await denied(
     () =>
       asUser(
         admin,
-        "select public.uzta_review_producer($1,'approved','Intento','{\"info_reviewed\":true}'::jsonb)",
-        [badAppId],
+        "select public.uzta_review_producer($1,'approved','Intento',$2::jsonb)",
+        [draftBadId, privChecks],
       ),
-    "admin cannot approve non-legacy row missing seller_mode/declarations/terms",
-  );
-
-  // approved_seller_mode() fails closed (42501) on corrupted approved non-legacy row
-  await db.query(
-    "update public.uzta_producer_applications set status='approved' where id=$1",
-    [badAppId],
-  );
-  await denied(
-    () =>
-      asUser(
-        badUser,
-        "insert into public.uzta_producers(id,owner_id,name,location) values(gen_random_uuid(),$1,'Bad Farm','Baiona')",
-        [badUser],
-      ),
-    "corrupted approved non-legacy row with NULL seller_mode fails closed on store insert",
+    "admin cannot approve non-legacy row whose terms_version is still a draft",
   );
   await db.query("delete from public.uzta_producer_applications where id=$1", [
-    badAppId,
+    draftBadId,
   ]);
+
+  // approved_seller_mode() still fails closed (42501) on a corrupted approved non-legacy row
+  // (temporarily bypass CHECK + trigger solely to test defense-in-depth, then restore immediately)
+  await db.exec("alter table public.uzta_producer_applications drop constraint uzta_application_non_legacy_mode_required");
+  await db.exec("alter table public.uzta_producer_applications disable trigger uzta_producer_application_legacy_guard");
+  try {
+    const badAppId = (
+      await db.query(
+        "insert into public.uzta_producer_applications(user_id,applicant_name,activity_name,locality,production_type,description,status,legacy,seller_mode) values($1,'Bad user','Bad row','Baiona','Verduras','Inconsistent row','approved',false,null) returning id",
+        [badUser],
+      )
+    ).rows[0].id;
+    await db.exec("alter table public.uzta_producer_applications enable trigger uzta_producer_application_legacy_guard");
+    await denied(
+      () =>
+        asUser(
+          badUser,
+          "insert into public.uzta_producers(id,owner_id,name,location) values(gen_random_uuid(),$1,'Bad Farm','Baiona')",
+          [badUser],
+        ),
+      "corrupted approved non-legacy row with NULL seller_mode fails closed on store insert",
+    );
+    await db.query("delete from public.uzta_producer_applications where id=$1", [
+      badAppId,
+    ]);
+  } finally {
+    await db.exec("alter table public.uzta_producer_applications enable trigger uzta_producer_application_legacy_guard");
+    await db.exec("alter table public.uzta_producer_applications add constraint uzta_application_non_legacy_mode_required check (legacy or seller_mode is not null)");
+  }
   await db.query("delete from auth.users where id=$1", [badUser]);
 
   await denied(
@@ -1272,6 +1335,15 @@ try {
         [privFarm],
       ),
     "private seller cannot switch seller_type to professional after creation",
+  );
+  await denied(
+    () =>
+      asUser(
+        privUser,
+        "update public.uzta_producers set seller_type=null where id=$1",
+        [privFarm],
+      ),
+    "private seller cannot clear seller_type from non-null to NULL on update",
   );
 
   // Updating ONLY coordinates on a pre-existing private farm with seller_type = NULL
@@ -1594,7 +1666,7 @@ try {
   await db.exec("rollback");
   pass("schema rollback refuses to discard populated seller fields");
   await db.exec(
-    "drop trigger if exists uzta_00_producer_seller_mode_guard on public.uzta_producers; update public.uzta_producers set seller_type=null; update public.uzta_products set description='';",
+    "drop trigger if exists uzta_00_producer_seller_mode_guard on public.uzta_producers; drop trigger if exists uzta_product_translation_invalidate on public.uzta_products; update public.uzta_producers set seller_type=null; update public.uzta_products set description='';",
   );
   await db.exec(rollback);
   assert.equal(
@@ -1654,6 +1726,16 @@ try {
     await rbDb.query("delete from uzta_private.producer_terms_versions where version='v1-legal'");
     pass("rollback refuses when non-draft terms versions exist");
 
+    // Refusal check 2b: in-place edit of draft-2026-12-26 blocks rollback
+    await rbDb.query("update uzta_private.producer_terms_versions set is_draft=false where version='draft-2026-12-26'");
+    await assert.rejects(() => rbDb.exec(sellerEvolutionRollback));
+    await rbDb.exec("rollback");
+    await rbDb.query("update uzta_private.producer_terms_versions set is_draft=true, active=false where version='draft-2026-12-26'");
+    await assert.rejects(() => rbDb.exec(sellerEvolutionRollback));
+    await rbDb.exec("rollback");
+    await rbDb.query("update uzta_private.producer_terms_versions set is_draft=true, active=true where version='draft-2026-12-26'");
+    pass("rollback refuses when draft-2026-12-26 is edited in place (is_draft=false or active=false)");
+
     // Refusal check 3: applicant_reply blocks rollback
     await rbDb.query("update public.uzta_producer_applications set applicant_reply='detalle' where id=$1", [legacyApp]);
     await assert.rejects(() => rbDb.exec(sellerEvolutionRollback));
@@ -1699,6 +1781,35 @@ try {
     pass("clean rollback restores 3-arg RPCs, request_producer, order/reply policies, cancel_order, and legacy checks");
   } finally {
     await rbDb.close();
+  }
+
+  // Fresh disposable DB verifying partial-migration rollback (before M1-M3 were applied)
+  const partialDb = new PGlite();
+  try {
+    await partialDb.exec(`create role anon nologin; create role authenticated nologin;create role service_role nologin bypassrls;
+      create schema auth; create table auth.users(id uuid primary key);
+      create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+      grant usage on schema public,auth to anon,authenticated;grant execute on function auth.uid() to anon,authenticated;
+      create schema storage;
+      create table storage.buckets(id text primary key,name text not null,public boolean not null default false,file_size_limit bigint,allowed_mime_types text[]);
+      create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text references storage.buckets(id),name text not null,unique(bucket_id,name));
+      alter table storage.objects enable row level security;
+      grant usage on schema storage to anon,authenticated;
+      grant select on storage.objects to anon,authenticated;
+      grant insert,update,delete on storage.objects to authenticated;`);
+    for (const file of (await readdir("supabase/migrations"))
+      .filter((f) => f.endsWith(".sql") && f < "20261226110000_")
+      .sort())
+      await partialDb.exec(await readFile(`supabase/migrations/${file}`, "utf8"));
+    await partialDb.exec(sellerEvolutionRollback);
+    pass("rollback succeeds safely on pre-M1 state without missing table/column errors");
+
+    // Apply ONLY M1 (partial state without M2/M3) and verify rollback still succeeds safely
+    await partialDb.exec(await readFile("supabase/migrations/20261226110000_seller_applications_m1.sql", "utf8"));
+    await partialDb.exec(sellerEvolutionRollback);
+    pass("rollback succeeds safely on partial M1-only state");
+  } finally {
+    await partialDb.close();
   }
 
   console.log(

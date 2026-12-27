@@ -3,64 +3,126 @@
 -- new commission rates, sales seller_type values, long reasons, or overflow records.
 begin;
 
-do $$ begin
+do $$
+declare
+  v_app_predicates text[] := array[
+    $p$status in ('needs_info', 'suspended')$p$,
+    $p$char_length(reason) > 300$p$
+  ];
+  v_col text;
+  v_found boolean;
+  v_comm_predicates text[] := array[]::text[];
+begin
+  -- Check optional columns on public.uzta_producer_applications safely for partial states.
+  foreach v_col in array array[
+    'seller_mode',
+    'farm_name',
+    'contact_email',
+    'contact_phone',
+    'products_summary',
+    'surplus_justification',
+    'documentation_notes',
+    'website_url',
+    'terms_version',
+    'accepted_at',
+    'shown_commission_bps',
+    'accepted_declarations',
+    'applicant_replied_at'
+  ] loop
+    if exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public'
+        and table_name = 'uzta_producer_applications'
+        and column_name = v_col
+    ) then
+      v_app_predicates := array_append(v_app_predicates, format('%I is not null', v_col));
+    end if;
+  end loop;
+
   if exists (
-    select 1 from public.uzta_producer_applications
-    where seller_mode is not null
-       or farm_name is not null
-       or contact_email is not null
-       or contact_phone is not null
-       or products_summary is not null
-       or surplus_justification is not null
-       or documentation_notes is not null
-       or website_url is not null
-       or terms_version is not null
-       or accepted_at is not null
-       or shown_commission_bps is not null
-       or accepted_declarations is not null
-       or applicant_reply <> ''
-       or applicant_replied_at is not null
-       or status in ('needs_info', 'suspended')
-       or char_length(reason) > 300
+    select 1 from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'uzta_producer_applications'
+      and column_name = 'applicant_reply'
   ) then
+    v_app_predicates := array_append(v_app_predicates, $p$applicant_reply <> ''$p$);
+  end if;
+
+  execute format(
+    'select exists (select 1 from public.uzta_producer_applications where %s)',
+    array_to_string(v_app_predicates, ' or ')
+  ) into v_found;
+  if v_found then
     raise exception 'Structured seller application data exists. Keep schema and roll back frontend only, or export before rollback.';
   end if;
 
-  if exists (
-    select 1 from uzta_private.producer_application_events
-    where event_type <> 'legacy_seeded'
-       or internal_note <> ''
-       or checks is not null
-  ) then
-    raise exception 'Audit events or internal notes exist. Export before rollback.';
+  if to_regclass('uzta_private.producer_application_events') is not null then
+    execute $q$
+      select exists (
+        select 1 from uzta_private.producer_application_events
+        where event_type <> 'legacy_seeded'
+           or internal_note <> ''
+           or checks is not null
+      )
+    $q$ into v_found;
+    if v_found then
+      raise exception 'Audit events or internal notes exist. Export before rollback.';
+    end if;
+  end if;
+
+  foreach v_col in array array['rate_bps_professional', 'rate_bps_private'] loop
+    if exists (
+      select 1 from information_schema.columns
+      where table_schema = 'uzta_private'
+        and table_name = 'commission_config'
+        and column_name = v_col
+    ) then
+      v_comm_predicates := array_append(v_comm_predicates, format('%I is not null', v_col));
+    end if;
+  end loop;
+  if array_length(v_comm_predicates, 1) > 0 then
+    execute format(
+      'select exists (select 1 from uzta_private.commission_config where %s)',
+      array_to_string(v_comm_predicates, ' or ')
+    ) into v_found;
+    if v_found then
+      raise exception 'Per-modality commission rates are populated. Export before rollback.';
+    end if;
   end if;
 
   if exists (
-    select 1 from uzta_private.commission_config
-    where rate_bps_professional is not null
-       or rate_bps_private is not null
+    select 1 from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'uzta_sales'
+      and column_name = 'seller_type'
   ) then
-    raise exception 'Per-modality commission rates are populated. Export before rollback.';
+    execute 'select exists (select 1 from public.uzta_sales where seller_type is not null)'
+      into v_found;
+    if v_found then
+      raise exception 'Sales seller_type values exist. Export before rollback.';
+    end if;
   end if;
 
-  if exists (
-    select 1 from public.uzta_sales
-    where seller_type is not null
-  ) then
-    raise exception 'Sales seller_type values exist. Export before rollback.';
+  if to_regclass('uzta_private.stock_restoration_overflow') is not null then
+    execute 'select exists (select 1 from uzta_private.stock_restoration_overflow)'
+      into v_found;
+    if v_found then
+      raise exception 'Stock restoration overflow records exist. Reconcile and export before rollback.';
+    end if;
   end if;
 
-  if exists (
-    select 1 from uzta_private.stock_restoration_overflow
-  ) then
-    raise exception 'Stock restoration overflow records exist. Reconcile and export before rollback.';
-  end if;
-
-  if exists (
-    select 1 from uzta_private.producer_terms_versions
-    where version <> 'draft-2026-12-26'
-  ) then
-    raise exception 'Approved or custom producer terms versions exist. Export before rollback.';
+  if to_regclass('uzta_private.producer_terms_versions') is not null then
+    execute $q$
+      select exists (
+        select 1 from uzta_private.producer_terms_versions
+        where version <> 'draft-2026-12-26'
+           or not is_draft
+           or not active
+      )
+    $q$ into v_found;
+    if v_found then
+      raise exception 'Approved or custom producer terms versions exist. Export before rollback.';
+    end if;
   end if;
 end $$;
 
@@ -206,7 +268,7 @@ grant execute on function public.uzta_request_producer(text,text,text,text) to a
 drop function if exists public.uzta_review_producer(uuid, text, text, jsonb, text);
 drop function if exists uzta_private.review_producer(uuid, text, text, jsonb, text);
 
-create function uzta_private.review_producer(p_id uuid, p_action text, p_reason text)
+create or replace function uzta_private.review_producer(p_id uuid, p_action text, p_reason text)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
   r public.uzta_producer_applications;
@@ -236,7 +298,7 @@ $$;
 revoke all on function uzta_private.review_producer(uuid, text, text) from public, anon;
 grant execute on function uzta_private.review_producer(uuid, text, text) to authenticated;
 
-create function public.uzta_review_producer(p_id uuid, p_action text, p_reason text default '')
+create or replace function public.uzta_review_producer(p_id uuid, p_action text, p_reason text default '')
 returns void language sql security invoker set search_path = '' as $$
   select uzta_private.review_producer(p_id, p_action, p_reason);
 $$;
@@ -280,6 +342,7 @@ alter table uzta_private.commission_config
   drop column if exists rate_bps_private;
 
 alter table public.uzta_producer_applications
+  drop constraint if exists uzta_application_non_legacy_mode_required,
   drop constraint if exists uzta_application_mode_commission,
   drop column if exists seller_mode,
   drop column if exists farm_name,

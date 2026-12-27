@@ -44,7 +44,7 @@ alter table public.uzta_producer_applications
       website_url is null
       or (
         char_length(website_url) <= 250
-        and website_url ~ '^https?://[^/\s:@?#]+(\.[a-zA-Z0-9-]+|:[0-9]{1,5})(/[^\s]*)?$'
+        and website_url ~ '^https?://([^/\s:@?#]+\.[a-zA-Z0-9-]+(:(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?|[^/\s:@?#]+:(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))(/[^\s]*)?$'
         and website_url !~ '^https?://[^/\s]*@'
       )
     ),
@@ -71,6 +71,11 @@ alter table public.uzta_producer_applications
       or (seller_mode = 'professional' and shown_commission_bps = 300)
       or (seller_mode = 'private' and shown_commission_bps = 500)
     );
+
+alter table public.uzta_producer_applications
+  drop constraint if exists uzta_application_non_legacy_mode_required,
+  add constraint uzta_application_non_legacy_mode_required
+    check (legacy or seller_mode is not null);
 
 -- Expand reason length modestly for clear needs_info / suspension explanations.
 alter table public.uzta_producer_applications
@@ -125,7 +130,7 @@ create table if not exists uzta_private.producer_application_events (
     to_status in ('pending', 'needs_info', 'approved', 'rejected', 'suspended', 'revoked')
   ),
   actor_id uuid references auth.users(id),
-  reason text not null default '' check (char_length(reason) <= 500),
+  reason text not null default '' check (char_length(reason) <= 1000),
   internal_note text not null default '' check (char_length(internal_note) <= 2000),
   checks jsonb,
   created_at timestamptz not null default now()

@@ -23,7 +23,8 @@ import { SalesLinks, SalesPanel } from "../components/sales-panel";
 import { MyFavorites } from "../components/favorites";
 import "./perfil.css";
 import { t, useLanguage } from "../lib/language";
-import { useState, useRef, type FormEvent } from "react";
+import { useEffect, useState, useRef, type FormEvent } from "react";
+import { verifyAdminAccess } from "../lib/admin";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ShieldCheck,
@@ -77,6 +78,24 @@ export function Perfil() {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const [guideOpen, setGuideOpen] = useState(false);
+  const [verifiedAdminFor, setVerifiedAdminFor] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    if (mode !== "cloud" || !data.sessionActive || !userId) {
+      setVerifiedAdminFor(null);
+      return;
+    }
+    void verifyAdminAccess()
+      .then((allowed) => {
+        if (active) setVerifiedAdminFor(allowed ? userId : null);
+      })
+      .catch(() => {
+        if (active) setVerifiedAdminFor(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [mode, data.sessionActive, userId]);
   const labels: Record<string, string> = {
     tienda: "Mi tienda",
     productos: "Productos",
@@ -380,6 +399,13 @@ export function Perfil() {
           })}
         </div>
       </section>
+      {mode === "cloud" && userId && verifiedAdminFor === userId && (
+        <Link className="profile-row" to="/admin">
+          <ShieldCheck aria-hidden="true" />
+          <span>{t("Administración")}</span>
+          <ChevronRight aria-hidden="true" />
+        </Link>
+      )}
       <SalesLinks />
       <Link
         className="profile-row"

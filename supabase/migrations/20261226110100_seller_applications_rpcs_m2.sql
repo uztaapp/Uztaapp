@@ -130,6 +130,9 @@ begin
     if new.legacy is distinct from old.legacy then
       raise exception 'Legacy flag cannot be modified' using errcode = '42501';
     end if;
+    if new.legacy is false and new.seller_mode is null then
+      raise exception 'Seller mode required for non-legacy applications' using errcode = '42501';
+    end if;
   end if;
   return new;
 end;
@@ -330,7 +333,7 @@ begin
   end if;
   if v_website is not null and (
     char_length(v_website) > 250
-    or v_website !~ '^https?://[^/\s:@?#]+(\.[a-zA-Z0-9-]+|:[0-9]{1,5})(/[^\s]*)?$'
+    or v_website !~ '^https?://([^/\s:@?#]+\.[a-zA-Z0-9-]+(:(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?|[^/\s:@?#]+:(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))(/[^\s]*)?$'
     or v_website ~ '^https?://[^/\s]*@'
   ) then
     raise exception 'Invalid website URL';
@@ -467,7 +470,7 @@ begin
   if v_docs is not null and char_length(v_docs) not between 5 and 500 then raise exception 'Invalid documentation notes'; end if;
   if v_website is not null and (
     char_length(v_website) > 250
-    or v_website !~ '^https?://[^/\s:@?#]+(\.[a-zA-Z0-9-]+|:[0-9]{1,5})(/[^\s]*)?$'
+    or v_website !~ '^https?://([^/\s:@?#]+\.[a-zA-Z0-9-]+(:(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))?|[^/\s:@?#]+:(6553[0-5]|655[0-2][0-9]|65[0-4][0-9]{2}|6[0-4][0-9]{3}|[1-5][0-9]{4}|[1-9][0-9]{0,3}))(/[^\s]*)?$'
     or v_website ~ '^https?://[^/\s]*@'
   ) then
     raise exception 'Invalid website URL';
@@ -507,7 +510,7 @@ begin
   insert into uzta_private.producer_application_events (
     application_id, event_type, from_status, to_status, actor_id, reason
   ) values (
-    p_id, 'applicant_reply', 'needs_info', 'pending', actor, left(v_reply, 500)
+    p_id, 'applicant_reply', 'needs_info', 'pending', actor, v_reply
   );
 end;
 $$;
@@ -576,6 +579,12 @@ begin
          or r.terms_version is null
          or uzta_private.valid_seller_declarations(r.accepted_declarations) is not true then
         raise exception 'Accepted declarations and legal version required' using errcode = '42501';
+      end if;
+      if not exists (
+        select 1 from uzta_private.producer_terms_versions
+        where version = r.terms_version and active and not is_draft
+      ) then
+        raise exception 'Terms version is missing, inactive, or still a draft' using errcode = '42501';
       end if;
     end if;
     if uzta_private.valid_seller_checklist(r.seller_mode, p_checks) is not true then

@@ -137,7 +137,7 @@ export const sellCopy: Record<Language, SellCopy> = {
     navLabel: "Vender en UZTA",
     homeCtaTitle: "¿Vendes productos locales?",
     homeCtaText:
-      "Profesionales (3 % previsto) y particulares con excedentes (5 % previsto). Revisión manual antes de publicar.",
+      "Para productores profesionales y particulares con excedentes. Revisión manual antes de publicar.",
     homeCtaButton: "Ver requisitos y solicitar acceso",
     eyebrow: "Incorporación de vendedores",
     heroTitle: "Vende tu producto local directamente en tu zona",
@@ -470,7 +470,7 @@ export const sellCopy: Record<Language, SellCopy> = {
     navLabel: "Vendre sur UZTA",
     homeCtaTitle: "Vous vendez des produits locaux ?",
     homeCtaText:
-      "Professionnels (3 % prévu) et particuliers avec surplus (5 % prévu). Validation manuelle avant publication.",
+      "Pour les producteurs professionnels et les particuliers avec surplus. Validation manuelle avant publication.",
     homeCtaButton: "Voir les conditions et demander l’accès",
     eyebrow: "Inscription des vendeurs",
     heroTitle: "Vendez votre production locale directement près de chez vous",
@@ -804,7 +804,7 @@ export const sellCopy: Record<Language, SellCopy> = {
     navLabel: "Sell on UZTA",
     homeCtaTitle: "Do you sell local products?",
     homeCtaText:
-      "Professionals (3% planned) and individuals with surplus (5% planned). Manual review before listing.",
+      "For professional producers and individuals with surplus. Manual review before listing.",
     homeCtaButton: "View requirements and apply",
     eyebrow: "Seller onboarding",
     heroTitle: "Sell your local produce directly in your area",
@@ -1135,7 +1135,7 @@ export const sellCopy: Record<Language, SellCopy> = {
     navLabel: "UZTAn saldu",
     homeCtaTitle: "Tokiko produktuak saltzen dituzu?",
     homeCtaText:
-      "Profesionalak (% 3 aurreikusia) eta soberakinak dituzten partikularrak (% 5 aurreikusia). Eskuzko berrikuspena argitaratu aurretik.",
+      "Ekoizle profesionalentzat eta soberakinak dituzten partikularrentzat. Eskuzko berrikuspena argitaratu aurretik.",
     homeCtaButton: "Baldintzak ikusi eta sarbidea eskatu",
     eyebrow: "Saltzaileen sarrera",
     heroTitle: "Saldu zure tokiko produktua zuzenean zure inguruan",

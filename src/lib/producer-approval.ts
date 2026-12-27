@@ -285,6 +285,12 @@ export async function reviewProducerRequest(
   internalNote?: string,
 ) {
   z.uuid().parse(id);
+  if (
+    !config.sellerApplicationsV2Ready &&
+    (action === "needs_info" || action === "suspended")
+  ) {
+    throw Error("Esta acción no está disponible todavía.");
+  }
   const trimmedReason = reason.trim().slice(0, 500);
   if (
     ["needs_info", "rejected", "suspended", "revoked"].includes(action) &&

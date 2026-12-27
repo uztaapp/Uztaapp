@@ -34,7 +34,23 @@ export const marketSchema = z.object({
   timezone: z.enum(["Europe/Madrid", "Europe/Paris"]),
   categories: z.array(z.string()),
   status: z.enum(["pending", "published", "inactive"]),
-  source_url: z.string().url().nullable(),
+  source_url: z
+    .string()
+    .refine((value) => {
+      if (!value.startsWith("https://") || /\s/.test(value)) return false;
+      try {
+        const parsed = new URL(value);
+        return (
+          parsed.protocol === "https:" &&
+          !parsed.username &&
+          !parsed.password &&
+          Boolean(parsed.hostname)
+        );
+      } catch {
+        return false;
+      }
+    }, "Only https:// URLs without credentials are allowed")
+    .nullable(),
   source_key: z.string().nullable(),
   source_updated_at: z.string().nullable().optional(),
   source_license: z.string(),

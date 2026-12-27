@@ -81,17 +81,25 @@ describe("Cloudflare security headers and production configuration", () => {
     expect(cloud.marketsReady).toBe(false);
   });
 
-  it("keeps existing Gemini Edge Function rate limits and non-storage flags intact", () => {
-    const translate = read("supabase/functions/translate-product/index.ts");
+  it("keeps Gemini Edge Functions protected with persistent PostgreSQL limits, read-only anon translation, and non-storage flags", () => {
+    const translateEntry = read("supabase/functions/translate-product/index.ts");
+    const translate = read("supabase/functions/_shared/product-translation.ts");
+    expect(translateEntry).toContain("createTranslation");
     expect(translate).toContain("if (bytes > 512)");
-    expect(translate).toContain("if (requests >= 20) return reply(null, 429);");
-    expect(translate).toContain("now - windowStart >= 60_000");
-    expect(translate).toContain("if (cache.size >= 200)");
+    expect(translate).toContain("uzta_get_product_translation");
+    expect(translate).toContain("uzta_acquire_translation_slot");
+    expect(translate).toContain("uzta_complete_translation_slot");
+    expect(translate).toContain("uzta_release_translation_slot");
+    expect(translate).toContain("Array.isArray(candidate.steps)");
+    expect(translate).toContain("system_instruction");
+    expect(translate).toContain("<untrusted_product_data>");
     expect(translate).toContain("store: false");
     expect(translate).toContain("https://uzta.uzta-app.workers.dev");
 
     const identify = read("supabase/functions/_shared/product-identification.ts");
-    expect(identify).toContain("times.length >= 5");
+    expect(identify).toContain("uzta_consume_identification_quota");
+    expect(identify).toContain('privateCategories = ["Verduras", "Frutas"]');
+    expect(identify).not.toContain("const attempts = new Map");
     expect(identify).toContain("store: false");
     expect(identify).toContain("https://uzta.uzta-app.workers.dev");
   });

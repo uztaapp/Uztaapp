@@ -12,8 +12,11 @@ declare
 begin
   v_approved_mode := uzta_private.approved_seller_mode(new.owner_id);
   if v_approved_mode is not null then
+    if tg_op = 'UPDATE' and old.seller_type is not null and new.seller_type is null then
+      raise exception 'Seller mode does not match approved application' using errcode = '42501';
+    end if;
     if new.seller_type is null then
-      -- Ensures pre-existing rows without seller_type are locked and rounded before uzta_private_location.
+      -- Ensures inserts and pre-existing rows without seller_type are locked and rounded before uzta_private_location.
       new.seller_type := v_approved_mode;
     elsif new.seller_type is distinct from v_approved_mode then
       raise exception 'Seller mode does not match approved application' using errcode = '42501';

@@ -423,4 +423,7 @@ enabled = true
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
 
 [functions.translate-product]
+# Read mode returns ONLY persisted, public, hash-matched translations (never calls Gemini).
+# Generate mode explicitly verifies a non-anonymous user JWT via Auth getUser and
+# enforces approval, ownership, in-flight lock, and persistent quotas in PostgreSQL.
 verify_jwt = false

@@ -7,6 +7,7 @@ import {
   matchesMarketRule,
   emptyMarkets,
   filterMarkets,
+  marketSchema,
   type Market,
   type MarketRule,
 } from "./markets";
@@ -193,4 +194,20 @@ test("filters are shared by list and map, no location means no distance claims",
   };
   expect(filterMarkets(events, f)).toEqual([]);
   expect(filterMarkets(events, { ...f, radius: 0 })).toHaveLength(2);
+});
+test("marketSchema restricts source_url to safe https:// URLs without credentials", () => {
+  expect(marketSchema.safeParse(market).success).toBe(true);
+  expect(marketSchema.safeParse({ ...market, source_url: null }).success).toBe(
+    true,
+  );
+  for (const unsafe of [
+    "http://example.invalid",
+    "javascript:alert(1)",
+    "https://user:pass@example.invalid",
+    "https://example.invalid/has space",
+  ]) {
+    expect(
+      marketSchema.safeParse({ ...market, source_url: unsafe }).success,
+    ).toBe(false);
+  }
 });

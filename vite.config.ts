@@ -80,9 +80,7 @@ export default defineConfig({
     },
   ],
   define: {
-    "import.meta.env.UZTA_MARKET_CATALOG_REVIEW": JSON.stringify(
-      process.env.VERCEL_ENV === "preview",
-    ),
+    "import.meta.env.UZTA_MARKET_CATALOG_REVIEW": JSON.stringify(false),
   },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {

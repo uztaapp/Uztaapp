@@ -225,6 +225,89 @@ test("suspended seller can cancel a pending order even after pickup deadline has
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 
+test("suspended seller sees buyer orders only in Como productor and own reservations only in Compras", () => {
+  const selfUserId = "00000000-0000-4000-8000-000000000092";
+  const data = emptyCloudData();
+  data.sessionActive = true;
+  data.producerAccess = {
+    approved: false,
+    admin: false,
+    status: "suspended",
+    seller_mode: "private",
+    reason: "Incidencia abierta",
+  };
+  data.orders = [
+    {
+      id: "00000000-0000-4000-8000-0000000000db",
+      customerId: "00000000-0000-4000-8000-000000000002",
+      farmId: "farm-1",
+      farmName: "Huerto Ane",
+      createdAt: "2026-12-26T10:00:00Z",
+      pickup: {
+        id: "slot-1",
+        date: "2026-12-28",
+        start: "10:00",
+        end: "11:00",
+        startsAt: "2026-12-28T09:00:00Z",
+      },
+      message: "Pedido de comprador",
+      status: "Pendiente",
+      lines: [
+        {
+          productId: "p1",
+          name: "Tomates",
+          unit: "kg",
+          priceCents: 300,
+          quantity: 1,
+          crop: [0, 0, 1, 1],
+        },
+      ],
+      example: false,
+    },
+    {
+      id: "00000000-0000-4000-8000-0000000000dc",
+      customerId: selfUserId,
+      farmId: "farm-2",
+      farmName: "Finca Externa",
+      createdAt: "2026-12-26T11:00:00Z",
+      pickup: {
+        id: "slot-2",
+        date: "2026-12-29",
+        start: "12:00",
+        end: "13:00",
+        startsAt: "2026-12-29T11:00:00Z",
+      },
+      message: "Mi propia compra",
+      status: "Pendiente",
+      lines: [
+        {
+          productId: "p2",
+          name: "Manzanas",
+          unit: "kg",
+          priceCents: 250,
+          quantity: 2,
+          crop: [0, 0, 1, 1],
+        },
+      ],
+      example: false,
+    },
+  ];
+
+  mountCloud(<Pedidos />, data, null);
+  expect(screen.getByRole("tab", { name: "Compras" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(screen.getByText("Finca Externa")).toBeInTheDocument();
+  expect(screen.queryByText("Pedido de comprador")).toBeNull();
+
+  fireEvent.click(screen.getByRole("tab", { name: "Como productor" }));
+  expect(screen.getByText("Pedido de comprador")).toBeInTheDocument();
+  expect(screen.getByText(/1 kg Tomates/)).toBeInTheDocument();
+  expect(screen.queryByText("Finca Externa")).toBeNull();
+  expect(screen.queryByText("Mi propia compra")).toBeNull();
+});
+
 test("sellerReviewCopy provides distinct translations for es, fr, en, and eu", () => {
   for (const lang of ["es", "fr", "en", "eu"] as Language[]) {
     setLanguage(lang);

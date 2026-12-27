@@ -331,3 +331,121 @@ test("buyer direct received-orders URL retains purchases without producer tools"
   );
   expect(screen.queryByRole("tab", { name: "Como productor" })).toBeNull();
 });
+
+test("needs_info and suspended actions are hidden and blocked when sellerApplicationsV2Ready is false", async () => {
+  config.sellerApplicationsV2Ready = false;
+  const pendingReq = {
+    id: "00000000-0000-4000-8000-000000000028",
+    user_id: "00000000-0000-4000-8000-000000000099",
+    applicant_name: "Mikel",
+    activity_name: "Finca Mikel",
+    locality: "Ustaritz",
+    production_type: "Profesional",
+    description: "Actividad agrícola.",
+    status: "pending",
+    created_at: "2026-11-04T10:00:00Z",
+    reason: "",
+    legacy: true,
+  };
+  const approvedReq = {
+    ...pendingReq,
+    id: "00000000-0000-4000-8000-000000000029",
+    activity_name: "Finca Aprobada",
+    status: "approved",
+  };
+  mocks.load.mockResolvedValue([pendingReq, approvedReq]);
+
+  mount(<ProducerRequestsAdmin />, {
+    approved: false,
+    admin: true,
+    status: null,
+  });
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Revisar solicitud" }),
+  );
+  expect(
+    screen.getByRole("button", { name: "Aprobar" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Rechazar" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Pedir información" }),
+  ).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Cerrar diálogo" }));
+  fireEvent.click(screen.getByText(/Solicitudes revisadas/));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Consultar detalles" }),
+  );
+  expect(
+    screen.getByRole("button", { name: "Revocar permiso" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Suspender" })).toBeNull();
+
+  const actual = await vi.importActual<typeof service>(
+    "../lib/producer-approval",
+  );
+  await expect(
+    actual.reviewProducerRequest(
+      pendingReq.id,
+      "needs_info",
+      "Falta un dato",
+    ),
+  ).rejects.toThrow("Esta acción no está disponible todavía.");
+  await expect(
+    actual.reviewProducerRequest(
+      approvedReq.id,
+      "suspended",
+      "Incidencia",
+    ),
+  ).rejects.toThrow("Esta acción no está disponible todavía.");
+});
+
+test("needs_info and suspended actions are visible when sellerApplicationsV2Ready is true", async () => {
+  config.sellerApplicationsV2Ready = true;
+  const pendingReq = {
+    id: "00000000-0000-4000-8000-000000000038",
+    user_id: "00000000-0000-4000-8000-000000000099",
+    applicant_name: "Mikel",
+    activity_name: "Finca Mikel",
+    locality: "Ustaritz",
+    production_type: "Profesional",
+    description: "Actividad agrícola.",
+    status: "pending",
+    created_at: "2026-11-04T10:00:00Z",
+    reason: "",
+    legacy: false,
+    seller_mode: "professional",
+  };
+  const approvedReq = {
+    ...pendingReq,
+    id: "00000000-0000-4000-8000-000000000039",
+    activity_name: "Finca Aprobada",
+    status: "approved",
+  };
+  mocks.load.mockResolvedValue([pendingReq, approvedReq]);
+
+  mount(<ProducerRequestsAdmin />, {
+    approved: false,
+    admin: true,
+    status: null,
+  });
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Revisar solicitud" }),
+  );
+  expect(
+    screen.getByRole("button", { name: "Pedir información" }),
+  ).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Cerrar diálogo" }));
+  fireEvent.click(screen.getByText(/Solicitudes revisadas/));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Consultar detalles" }),
+  );
+  expect(
+    screen.getByRole("button", { name: "Suspender" }),
+  ).toBeInTheDocument();
+});

@@ -161,7 +161,13 @@ function modalityBadge(
   return labels.legacy;
 }
 
-export function ProducerRequestsAdmin() {
+export function ProducerRequestsAdmin({
+  verifiedAdmin,
+  embedded = false,
+}: {
+  verifiedAdmin?: boolean;
+  embedded?: boolean;
+} = {}) {
   useLanguage();
   const lang = currentLanguage();
   const copy = sellerReviewCopy[lang];
@@ -181,7 +187,10 @@ export function ProducerRequestsAdmin() {
   const [events, setEvents] = useState<ApplicationEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const lock = useRef(false);
-  const allowed = data.producerAccess?.admin === true;
+  const allowed =
+    verifiedAdmin !== undefined
+      ? verifiedAdmin
+      : data.producerAccess?.admin === true;
 
   useEffect(() => {
     let active = true;
@@ -354,8 +363,8 @@ export function ProducerRequestsAdmin() {
       : null;
 
   return (
-    <section className="management">
-      <h1>{admin.title}</h1>
+    <section className={embedded ? "admin-panel" : "management"}>
+      {!embedded && <h1>{admin.title}</h1>}
       <div className="section-heading">
         <h2>
           {admin.waitingHeading}
@@ -548,22 +557,24 @@ export function ProducerRequestsAdmin() {
                   {copy.actions.approved}
                 </button>
               )}
-              {selected.status === "pending" && (
-                <button type="button" onClick={() => setAction("needs_info")}>
-                  {copy.actions.needs_info}
-                </button>
-              )}
+              {config.sellerApplicationsV2Ready &&
+                selected.status === "pending" && (
+                  <button type="button" onClick={() => setAction("needs_info")}>
+                    {copy.actions.needs_info}
+                  </button>
+                )}
               {(selected.status === "pending" ||
                 selected.status === "needs_info") && (
                 <button type="button" onClick={() => setAction("rejected")}>
                   {copy.actions.rejected}
                 </button>
               )}
-              {selected.status === "approved" && (
-                <button type="button" onClick={() => setAction("suspended")}>
-                  {copy.actions.suspended}
-                </button>
-              )}
+              {config.sellerApplicationsV2Ready &&
+                selected.status === "approved" && (
+                  <button type="button" onClick={() => setAction("suspended")}>
+                    {copy.actions.suspended}
+                  </button>
+                )}
               {(selected.status === "approved" ||
                 selected.status === "suspended") && (
                 <button type="button" onClick={() => setAction("revoked")}>

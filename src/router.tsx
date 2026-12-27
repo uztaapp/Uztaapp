@@ -26,7 +26,9 @@ import {
   useNavigate,
 } from "@tanstack/react-router";
 import { DemoProvider, ModeBanner, useDemo } from "./design";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+import { parseAdminSection } from "./lib/admin";
+import { SkeletonLines } from "./components/route-loading";
 import { Explorar } from "./pages/explorar";
 import {
   CloudLoadFeedback,
@@ -79,6 +81,7 @@ const loadingLabels: Record<string, string> = {
   "/pedidos": "Comprobando sesión…",
   "/perfil": "Comprobando sesión…",
   "/productor": "Cargando productor…",
+  "/admin": "Comprobando sesión…",
 };
 
 function RouteContent({ pathname }: { pathname: string }) {
@@ -288,10 +291,36 @@ const sell = createRoute({
   path: "/vender",
   component: Vender,
 });
+const LazyAdmin = lazy(() =>
+  import("./pages/admin").then((mod) => ({ default: mod.Admin })),
+);
+function AdminRouteComponent() {
+  return (
+    <Suspense
+      fallback={
+        <div className="info-panel" role="status">
+          <SkeletonLines />
+        </div>
+      }
+    >
+      <LazyAdmin />
+    </Suspense>
+  );
+}
+const admin = createRoute({
+  getParentRoute: () => root,
+  path: "/admin",
+  validateSearch: (s: Record<string, unknown>): { seccion?: string } => ({
+    seccion:
+      typeof s.seccion === "string" ? parseAdminSection(s.seccion) : undefined,
+  }),
+  component: AdminRouteComponent,
+});
 export const routeTree = root.addChildren([
   privacy,
   terms,
   sell,
+  admin,
   home,
   explore,
   producer,

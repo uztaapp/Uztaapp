@@ -21,6 +21,11 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("../components/store-location-picker", () => ({
   default: () => <div aria-label="Mapa de ubicación" />,
 }));
+const generateProductTranslations = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock("../components/product-text", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../components/product-text")>();
+  return { ...actual, generateProductTranslations };
+});
 
 afterEach(() => {
   cleanup();
@@ -424,3 +429,255 @@ test("Añadir producto in cloud mode shows farm bio status honestly without over
     ),
   ).toBeInTheDocument();
 });
+
+test("cloud product save triggers non-blocking translation generation only when active text changes or on republish", async () => {
+  const products = makeProducts();
+  const data = seedStore();
+  data.products = products;
+  data.producerAccess = { approved: true, admin: false, status: "approved" };
+  const run = vi.fn().mockResolvedValue(true);
+
+  const { unmount } = render(
+    <AppContext.Provider
+      value={
+        {
+          data,
+          managedFarmId: "urki",
+          mode: "cloud",
+          busy: false,
+          run,
+          show: vi.fn(),
+        } as unknown as AppContextValue
+      }
+    >
+      <Gestion section="productos" />
+    </AppContext.Provider>,
+  );
+
+  // Edit active product price only -> must NOT trigger translation generation
+  fireEvent.click(screen.getAllByRole("button", { name: "Editar" })[0]);
+  fireEvent.change(screen.getByLabelText("Precio (€)"), {
+    target: { value: "4.00" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Guardar producto" }));
+  await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
+  expect(generateProductTranslations).not.toHaveBeenCalled();
+
+  // Edit active product name -> MUST trigger translation generation even if provider fails later
+  generateProductTranslations.mockResolvedValueOnce(undefined);
+  fireEvent.click(screen.getAllByRole("button", { name: "Editar" })[0]);
+  fireEvent.change(screen.getByLabelText("Nombre"), {
+    target: { value: "Tomates ecológicos" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Guardar producto" }));
+  await waitFor(() =>
+    expect(generateProductTranslations).toHaveBeenCalledWith("p-avail"),
+  );
+  expect(screen.getByText("Producto guardado.")).toBeInTheDocument();
+  unmount();
+
+  // Republishing a withdrawn product triggers translation generation
+  generateProductTranslations.mockClear();
+  render(
+    <AppContext.Provider
+      value={
+        {
+          data,
+          managedFarmId: "urki",
+          mode: "cloud",
+          busy: false,
+          run: vi.fn().mockResolvedValue(true),
+          show: vi.fn(),
+        } as unknown as AppContextValue
+      }
+    >
+      <Gestion section="productos" />
+    </AppContext.Provider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Retirados (1)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Volver a publicar" }));
+  await waitFor(() =>
+    expect(generateProductTranslations).toHaveBeenCalledWith("p-withdrawn"),
+  );
+});
+
+test("legacy hidden product warning does not appear while creating a new product and only appears on the legacy product itself", async () => {
+  const data = seedStore();
+  data.producerAccess = { approved: true, admin: false, status: "approved" };
+  const legacyProduct: Product = {
+    id: "f35ed59b-b0e2-404b-a2b1-57b8f37ed24c",
+    farmId: "urki",
+    name: "Producto ejemplo heredado",
+    priceCents: 200,
+    unit: "kg",
+    category: "Verduras",
+    stock: 3,
+    availability: "available",
+    crop: [0, 0, 0, 0],
+    featured: false,
+    active: false,
+    catalogVisible: false,
+  };
+  data.products = [legacyProduct];
+  const run = vi.fn().mockResolvedValue(true);
+  const warning =
+    "El producto de prueba heredado está oculto del catálogo. Crea un producto real nuevo.";
+
+  const { unmount } = render(
+    <AppContext.Provider
+      value={
+        {
+          data,
+          managedFarmId: "urki",
+          mode: "cloud",
+          busy: false,
+          run,
+          show: vi.fn(),
+        } as unknown as AppContextValue
+      }
+    >
+      <Gestion section="productos" create />
+    </AppContext.Provider>,
+  );
+
+  const dialog = await screen.findByRole("dialog");
+  await screen.findByLabelText("Nombre");
+  expect(dialog.textContent).not.toContain(warning);
+  // Global header and live status regions must not emit the legacy warning while creating.
+  for (const status of screen.queryAllByRole("status")) {
+    expect(status.textContent).not.toContain(warning);
+  }
+  unmount();
+
+  render(
+    <AppContext.Provider
+      value={
+        {
+          data,
+          managedFarmId: "urki",
+          mode: "cloud",
+          busy: false,
+          run,
+          show: vi.fn(),
+        } as unknown as AppContextValue
+      }
+    >
+      <Gestion section="productos" />
+    </AppContext.Provider>,
+  );
+
+  const cardWarning = screen.getByText(warning);
+  expect(cardWarning.closest("details")).not.toBeNull();
+  expect(cardWarning.closest("details")).not.toHaveAttribute("open");
+  fireEvent.click(screen.getByRole("button", { name: "Retirados (1)" }));
+  expect(screen.getByText(warning)).toBeVisible();
+
+  // Republishing a hidden legacy example product must be blocked.
+  fireEvent.click(screen.getByRole("button", { name: "Volver a publicar" }));
+  expect(run).not.toHaveBeenCalled();
+
+  // Opening the legacy product in the editor shows the warning inside the dialog.
+  fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+  expect(screen.getAllByText(warning).length).toBeGreaterThanOrEqual(2);
+});
+
+test("Inicio bottom sell banner omits 3% and 5% in ES, FR, EN, and EU", async () => {
+  const { sellCopy } = await import("../lib/sell-copy");
+  for (const lang of ["es", "fr", "en", "eu"] as const) {
+    const text = sellCopy[lang].homeCtaText;
+    expect(text).not.toMatch(/\b[35]\s*%|%\s*[35]\b/);
+    expect(text.trim().length).toBeGreaterThan(10);
+  }
+});
+
+test("demo mode saves and re-edits both ecological and non-ecological products", async () => {
+  const saved: Product[] = [];
+  const data = seedStore();
+  data.farms[0].ecological = false;
+  data.producerAccess = { approved: true, admin: false, status: "approved" };
+  const run = vi.fn().mockImplementation(async (cmd) => {
+    if (cmd.type === "product") {
+      const idx = saved.findIndex((p) => p.id === cmd.value.id);
+      if (idx >= 0) saved[idx] = cmd.value;
+      else saved.push(cmd.value);
+    }
+    return true;
+  });
+
+  for (const choice of [
+    { name: "Pimiento eco", value: "yes", expectedEco: true },
+    { name: "Calabaza normal", value: "no", expectedEco: false },
+  ]) {
+    const { unmount } = render(
+      <AppContext.Provider
+        value={
+          {
+            data,
+            managedFarmId: "urki",
+            mode: "demo",
+            busy: false,
+            run,
+            show: vi.fn(),
+          } as unknown as AppContextValue
+        }
+      >
+        <Gestion section="productos" create />
+      </AppContext.Provider>,
+    );
+    const bioSelect = await screen.findByLabelText("¿Producto ecológico / bio?", {
+      selector: "select",
+    });
+    expect(bioSelect).not.toBeDisabled();
+    fireEvent.change(bioSelect, { target: { value: choice.value } });
+    fireEvent.change(screen.getByLabelText("Nombre"), {
+      target: { value: choice.name },
+    });
+    fireEvent.change(screen.getByLabelText("Precio (€)"), {
+      target: { value: "2.50" },
+    });
+    fireEvent.change(screen.getByLabelText("Existencias"), {
+      target: { value: "4" },
+    });
+    fireEvent.change(screen.getByLabelText("Disponibilidad"), {
+      target: { value: "available" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Publicar producto" }));
+    await waitFor(() =>
+      expect(saved.some((p) => p.name === choice.name)).toBe(true),
+    );
+    expect(saved.find((p) => p.name === choice.name)?.ecological).toBe(
+      choice.expectedEco,
+    );
+    unmount();
+  }
+
+  // Re-open both products in edit mode and confirm persisted ecological values.
+  data.products = saved;
+  render(
+    <AppContext.Provider
+      value={
+        {
+          data,
+          managedFarmId: "urki",
+          mode: "demo",
+          busy: false,
+          run,
+          show: vi.fn(),
+        } as unknown as AppContextValue
+      }
+    >
+      <Gestion section="productos" />
+    </AppContext.Provider>,
+  );
+  const editButtons = screen.getAllByRole("button", { name: "Editar" });
+  fireEvent.click(editButtons[0]);
+  expect(
+    screen.getByLabelText("¿Producto ecológico / bio?", { selector: "select" }),
+  ).toHaveValue("yes");
+  fireEvent.click(screen.getByRole("button", { name: "Cerrar diálogo" }));
+  fireEvent.click(editButtons[1]);
+  expect(
+    screen.getByLabelText("¿Producto ecológico / bio?", { selector: "select" }),
+  ).toHaveValue("no");
+});
+
