@@ -3,8 +3,16 @@ import { AlertCircle, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import config from "../../config/uzta-cloud.public.json";
 import { AdminAuditPanel } from "../components/admin/admin-audit";
+import { AdminCustomersPanel } from "../components/admin/admin-customers";
+import { AdminFinancePanel } from "../components/admin/admin-finance";
+import { AdminIncidentsPanel } from "../components/admin/admin-incidents";
+import { AdminOrdersPanel } from "../components/admin/admin-orders";
 import { AdminOverviewPanel } from "../components/admin/admin-overview";
+import { AdminPickupsPanel } from "../components/admin/admin-pickups";
 import { AdminProducersPanel } from "../components/admin/admin-producers";
+import { AdminProductsPanel } from "../components/admin/admin-products";
+import { AdminReviewsPanel } from "../components/admin/admin-reviews";
+import { AdminSettingsPanel } from "../components/admin/admin-settings";
 import { AdminShell } from "../components/admin/admin-shell";
 import { ProducerRequestsAdmin } from "../components/producer-application";
 import { SkeletonLines } from "../components/route-loading";
@@ -16,11 +24,81 @@ import "./admin.css";
 
 type AccessState = "checking" | "allowed" | "denied";
 
+function ProducersSubnav({ active }: { active: "productores" | "solicitudes" }) {
+  useLanguage();
+  return (
+    <div
+      className="admin-subnav"
+      role="navigation"
+      aria-label={t("Vistas de productores")}
+    >
+      <Link
+        to="/admin"
+        search={{ seccion: "productores" }}
+        className={
+          active === "productores" ? "admin-subnav-link active" : "admin-subnav-link"
+        }
+        aria-current={active === "productores" ? "page" : undefined}
+      >
+        {t("Directorio de productores")}
+      </Link>
+      <Link
+        to="/admin"
+        search={{ seccion: "solicitudes" }}
+        className={
+          active === "solicitudes" ? "admin-subnav-link active" : "admin-subnav-link"
+        }
+        aria-current={active === "solicitudes" ? "page" : undefined}
+      >
+        {t("Solicitudes pendientes")}
+      </Link>
+    </div>
+  );
+}
+
+function ReviewsSubnav({ active }: { active: "resenas" | "incidencias" }) {
+  useLanguage();
+  return (
+    <div
+      className="admin-subnav"
+      role="navigation"
+      aria-label={t("Vistas de reseñas e incidencias")}
+    >
+      <Link
+        to="/admin"
+        search={{ seccion: "resenas" }}
+        className={
+          active === "resenas" ? "admin-subnav-link active" : "admin-subnav-link"
+        }
+        aria-current={active === "resenas" ? "page" : undefined}
+      >
+        {t("Reseñas")}
+      </Link>
+      <Link
+        to="/admin"
+        search={{ seccion: "incidencias" }}
+        className={
+          active === "incidencias" ? "admin-subnav-link active" : "admin-subnav-link"
+        }
+        aria-current={active === "incidencias" ? "page" : undefined}
+      >
+        {t("Incidencias")}
+      </Link>
+    </div>
+  );
+}
+
 export function Admin() {
   useLanguage();
   usePageMeta({ title: t("Administración"), noindex: true });
   const { mode, data, busy, userId } = useDemo();
-  const search = useSearch({ strict: false }) as { seccion?: string };
+  const search = useSearch({ strict: false }) as {
+    seccion?: string;
+    productor?: string;
+    producto?: string;
+    pedido?: string;
+    cliente?: string;
+  };
   const section = parseAdminSection(search.seccion);
   const [access, setAccess] = useState<AccessState>("checking");
 
@@ -80,9 +158,13 @@ export function Admin() {
   return (
     <AdminShell section={section}>
       {section === "productores" ? (
-        <AdminProducersPanel />
+        <>
+          <ProducersSubnav active="productores" />
+          <AdminProducersPanel initialProducerId={search.productor ?? null} />
+        </>
       ) : section === "solicitudes" ? (
         <>
+          <ProducersSubnav active="solicitudes" />
           <header className="admin-header">
             <div>
               <h1>{t("Solicitudes de productores")}</h1>
@@ -105,6 +187,34 @@ export function Admin() {
           )}
           <ProducerRequestsAdmin verifiedAdmin embedded />
         </>
+      ) : section === "productos" ? (
+        <AdminProductsPanel
+          initialProducerId={search.productor ?? null}
+          initialProductId={search.producto ?? null}
+        />
+      ) : section === "pedidos" ? (
+        <AdminOrdersPanel
+          initialProducerId={search.productor ?? null}
+          initialOrderId={search.pedido ?? null}
+        />
+      ) : section === "recogidas" ? (
+        <AdminPickupsPanel initialProducerId={search.productor ?? null} />
+      ) : section === "clientes" ? (
+        <AdminCustomersPanel initialCustomerId={search.cliente ?? null} />
+      ) : section === "finanzas" ? (
+        <AdminFinancePanel />
+      ) : section === "resenas" ? (
+        <>
+          <ReviewsSubnav active="resenas" />
+          <AdminReviewsPanel initialProducerId={search.productor ?? null} />
+        </>
+      ) : section === "incidencias" ? (
+        <>
+          <ReviewsSubnav active="incidencias" />
+          <AdminIncidentsPanel />
+        </>
+      ) : section === "configuracion" ? (
+        <AdminSettingsPanel />
       ) : section === "actividad" ? (
         <AdminAuditPanel />
       ) : (

@@ -1,18 +1,16 @@
-import { AlertCircle, RefreshCw, ShieldAlert } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Modal } from "../../design";
+import { AlertCircle, RefreshCw } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   AdminRpcError,
-  fetchAdminProducerDetail,
-  fetchAdminProducers,
+  fetchAdminProducersV2,
   formatDateTime,
-  formatShortId,
-  setAdminProducerActive,
-  type AdminProducerDetail,
-  type AdminProducerPage,
+  formatEuroCents,
+  type AdminProducerQuickFilter,
+  type AdminProducerV2Page,
 } from "../../lib/admin";
 import { t, useLanguage } from "../../lib/language";
 import { SkeletonLines } from "../route-loading";
+import { AdminProducerProfileView } from "./admin-producer-profile";
 
 const pageSizes = [25, 50, 100] as const;
 
@@ -30,46 +28,93 @@ const appStatusLabels: Record<string, string> = {
   revoked: "Revocado",
 };
 
-export function AdminProducersPanel() {
+const quickFilters: { key: AdminProducerQuickFilter; label: string }[] = [
+  { key: "all", label: "Todos" },
+  { key: "active", label: "Activos" },
+  { key: "inactive", label: "Pausados" },
+  { key: "professional", label: "Profesionales" },
+  { key: "private", label: "Particulares" },
+  { key: "ecological", label: "Ecológicos" },
+  { key: "with_products", label: "Con productos" },
+  { key: "without_products", label: "Sin productos" },
+];
+
+function quickFilterToRpc(filter: AdminProducerQuickFilter) {
+  switch (filter) {
+    case "active":
+      return { active: true, sellerType: null, ecological: null, hasProducts: null };
+    case "inactive":
+      return { active: false, sellerType: null, ecological: null, hasProducts: null };
+    case "professional":
+      return {
+        active: null,
+        sellerType: "professional" as const,
+        ecological: null,
+        hasProducts: null,
+      };
+    case "private":
+      return {
+        active: null,
+        sellerType: "private" as const,
+        ecological: null,
+        hasProducts: null,
+      };
+    case "ecological":
+      return { active: null, sellerType: null, ecological: true, hasProducts: null };
+    case "with_products":
+      return { active: null, sellerType: null, ecological: null, hasProducts: true };
+    case "without_products":
+      return { active: null, sellerType: null, ecological: null, hasProducts: false };
+    default:
+      return { active: null, sellerType: null, ecological: null, hasProducts: null };
+  }
+}
+
+export function AdminProducersPanel({
+  initialProducerId = null,
+}: {
+  initialProducerId?: string | null;
+}) {
   useLanguage();
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">(
-    "all",
-  );
+  const [quickFilter, setQuickFilter] =
+    useState<AdminProducerQuickFilter>("all");
+  const [includeExamples, setIncludeExamples] = useState(false);
   const [limit, setLimit] = useState<number>(25);
-  const [offset, setOffset] = useState<number>(0);
-  const [applied, setApplied] = useState<{
-    query: string;
-    active: boolean | null;
-    limit: number;
-    offset: number;
-  }>({
+  const [applied, setApplied] = useState({
     query: "",
-    active: null,
+    filter: "all" as AdminProducerQuickFilter,
+    includeExamples: false,
     limit: 25,
     offset: 0,
   });
   const [revision, setRevision] = useState(0);
-  const [page, setPage] = useState<AdminProducerPage | null>(null);
+  const [page, setPage] = useState<AdminProducerV2Page | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
-
-  const [detailId, setDetailId] = useState<string | null>(null);
-  const [detail, setDetail] = useState<AdminProducerDetail | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState("");
-
-  const [confirming, setConfirming] = useState(false);
-  const [reason, setReason] = useState("");
-  const [saving, setSaving] = useState(false);
-  const lock = useRef(false);
+  const [selectedId, setSelectedId] = useState<string | null>(initialProducerId);
 
   useEffect(() => {
+    setSelectedId(initialProducerId);
+  }, [initialProducerId]);
+
+  useEffect(() => {
+    if (selectedId) return;
     let active = true;
     setLoading(true);
     setError("");
-    void fetchAdminProducers(applied)
+    const mapped = quickFilterToRpc(applied.filter);
+    void fetchAdminProducersV2({
+      query: applied.query,
+      active: mapped.active,
+      sellerType: mapped.sellerType,
+      ecological: mapped.ecological,
+      hasProducts: mapped.hasProducts,
+      includeExamples: applied.includeExamples,
+      limit: applied.limit,
+      offset: applied.offset,
+    })
       .then((result) => {
         if (active) setPage(result);
       })
@@ -88,124 +133,76 @@ export function AdminProducersPanel() {
     return () => {
       active = false;
     };
-  }, [applied, revision]);
-
-  useEffect(() => {
-    if (!detailId) {
-      setDetail(null);
-      setDetailError("");
-      return;
-    }
-    let active = true;
-    setDetailLoading(true);
-    setDetailError("");
-    void fetchAdminProducerDetail(detailId)
-      .then((result) => {
-        if (active) setDetail(result);
-      })
-      .catch((err: unknown) => {
-        if (!active) return;
-        setDetail(null);
-        setDetailError(
-          err instanceof AdminRpcError
-            ? err.message
-            : "No se pudo cargar la ficha del productor.",
-        );
-      })
-      .finally(() => {
-        if (active) setDetailLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [detailId, revision]);
+  }, [applied, revision, selectedId]);
 
   function submitFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setNotice("");
-    setOffset(0);
-    setApplied({
+    setApplied((prev) => ({
+      ...prev,
       query: query.trim(),
-      active:
-        statusFilter === "active"
-          ? true
-          : statusFilter === "inactive"
-            ? false
-            : null,
       limit,
       offset: 0,
+    }));
+  }
+
+  function selectQuickFilter(next: AdminProducerQuickFilter) {
+    setQuickFilter(next);
+    setNotice("");
+    setApplied((prev) => ({ ...prev, filter: next, offset: 0 }));
+  }
+
+  function toggleExamples() {
+    setIncludeExamples((prev) => {
+      const next = !prev;
+      setApplied((curr) => ({ ...curr, includeExamples: next, offset: 0 }));
+      return next;
     });
   }
 
   function resetFilters() {
     setQuery("");
-    setStatusFilter("all");
+    setQuickFilter("all");
+    setIncludeExamples(false);
     setLimit(25);
-    setOffset(0);
     setNotice("");
-    setApplied({ query: "", active: null, limit: 25, offset: 0 });
+    setApplied({
+      query: "",
+      filter: "all",
+      includeExamples: false,
+      limit: 25,
+      offset: 0,
+    });
   }
 
   function goToOffset(nextOffset: number) {
-    setOffset(nextOffset);
     setApplied((prev) => ({ ...prev, offset: nextOffset }));
   }
 
-  function openProducer(id: string) {
-    setDetailId(id);
-    setConfirming(false);
-    setReason("");
-    setDetailError("");
-  }
-
-  function closeModal() {
-    if (saving) return;
-    setDetailId(null);
-    setConfirming(false);
-    setReason("");
-    setDetailError("");
-  }
-
-  async function applyToggle() {
-    if (!detail || lock.current) return;
-    const cleanReason = reason.trim();
-    if (!cleanReason) {
-      setDetailError("Debes indicar un motivo de entre 1 y 500 caracteres.");
-      return;
-    }
-    lock.current = true;
-    setSaving(true);
-    setDetailError("");
-    const targetActive = !detail.active;
-    try {
-      const result = await setAdminProducerActive(
-        detail.id,
-        targetActive,
-        cleanReason,
-      );
-      setNotice(
-        result.active
-          ? "Productor activado y evento registrado en auditoría."
-          : `Productor desactivado y auditado. Reservas pendientes conservadas sin cambios: ${result.pending_orders_untouched}.`,
-      );
-      setConfirming(false);
-      setReason("");
-      setDetailId(null);
-      setRevision((n) => n + 1);
-    } catch (err: unknown) {
-      setDetailError(
-        err instanceof AdminRpcError
-          ? err.message
-          : "No se pudo actualizar el estado del productor.",
-      );
-    } finally {
-      lock.current = false;
-      setSaving(false);
-    }
+  if (selectedId) {
+    return (
+      <>
+        {notice && (
+          <div className="admin-alert info" role="status">
+            <span>{notice}</span>
+          </div>
+        )}
+        <AdminProducerProfileView
+          producerId={selectedId}
+          onBack={() => setSelectedId(null)}
+          onStatusChanged={(msg) => {
+            setNotice(msg);
+            setRevision((n) => n + 1);
+          }}
+        />
+      </>
+    );
   }
 
   const currentPageNumber = Math.floor(applied.offset / applied.limit) + 1;
-  const totalPages = page ? Math.max(1, Math.ceil(page.total / applied.limit)) : 1;
+  const totalPages = page
+    ? Math.max(1, Math.ceil(page.total / applied.limit))
+    : 1;
 
   return (
     <>
@@ -214,45 +211,70 @@ export function AdminProducersPanel() {
           <h1>{t("Productores")}</h1>
           <p>
             {t(
-              "Listado real paginado desde PostgreSQL. El cambio de estado solo afecta a la visibilidad de la tienda y a nuevas reservas.",
+              "Directorio paginado con actividad comercial, ventas completadas y valoraciones reales.",
             )}
           </p>
         </div>
-        <button
-          type="button"
-          className="admin-refresh-btn"
-          disabled={loading}
-          onClick={() => setRevision((n) => n + 1)}
-        >
-          <RefreshCw size={16} aria-hidden="true" />
-          <span>{t("Actualizar")}</span>
-        </button>
+        <div className="admin-header-controls">
+          <button
+            type="button"
+            className={
+              includeExamples
+                ? "admin-example-toggle active"
+                : "admin-example-toggle"
+            }
+            aria-pressed={includeExamples}
+            onClick={toggleExamples}
+          >
+            {includeExamples
+              ? t("Incluyendo ejemplos")
+              : t("Sin productores de ejemplo")}
+          </button>
+          <button
+            type="button"
+            className="admin-refresh-btn"
+            disabled={loading}
+            onClick={() => setRevision((n) => n + 1)}
+          >
+            <RefreshCw size={15} aria-hidden="true" />
+            <span>{t("Actualizar")}</span>
+          </button>
+        </div>
       </header>
 
       <section className="admin-panel" aria-label={t("Filtros de productores")}>
-        <form className="admin-filter-form" onSubmit={submitFilters}>
+        <div
+          className="admin-filter-chips"
+          role="group"
+          aria-label={t("Filtros rápidos de productores")}
+        >
+          {quickFilters.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              className={
+                quickFilter === key
+                  ? "admin-seg-btn active"
+                  : "admin-seg-btn admin-chip-idle"
+              }
+              aria-pressed={quickFilter === key}
+              onClick={() => selectQuickFilter(key)}
+            >
+              {t(label)}
+            </button>
+          ))}
+        </div>
+
+        <form className="admin-producers-search" onSubmit={submitFilters}>
           <label className="admin-field">
-            {t("Buscar por nombre")}
+            {t("Buscar por nombre o localidad")}
             <input
               type="search"
               value={query}
               maxLength={100}
-              placeholder={t("Nombre de la tienda")}
+              placeholder={t("Ej. Huerta, Donostia, Irun…")}
               onChange={(e) => setQuery(e.target.value)}
             />
-          </label>
-          <label className="admin-field">
-            {t("Visibilidad")}
-            <select
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(e.target.value as "all" | "active" | "inactive")
-              }
-            >
-              <option value="all">{t("Todos")}</option>
-              <option value="active">{t("Activos")}</option>
-              <option value="inactive">{t("Inactivos")}</option>
-            </select>
           </label>
           <label className="admin-field">
             {t("Por página")}
@@ -269,7 +291,7 @@ export function AdminProducersPanel() {
           </label>
           <div className="admin-filter-actions">
             <button type="submit" className="primary" disabled={loading}>
-              {t("Filtrar")}
+              {t("Buscar")}
             </button>
             <button
               type="button"
@@ -282,6 +304,14 @@ export function AdminProducersPanel() {
           </div>
         </form>
       </section>
+
+      {page && page.detected_examples > 0 && (
+        <div className="admin-examples-note" role="status">
+          {includeExamples
+            ? `${t("Mostrando también productores de ejemplo")}: ${page.detected_examples}.`
+            : `${t("Excluidos del listado y métricas")}: ${page.detected_examples} ${t("productor de ejemplo")}.`}
+        </div>
+      )}
 
       {notice && (
         <div className="admin-alert info" role="status">
@@ -311,14 +341,16 @@ export function AdminProducersPanel() {
           ) : (
             <>
               <div className="admin-table-wrap">
-                <table className="admin-table">
+                <table className="admin-table admin-table-producers">
                   <thead>
                     <tr>
                       <th>{t("Productor")}</th>
+                      <th>{t("Tipo")}</th>
                       <th>{t("Estado")}</th>
-                      <th>{t("Modalidad")}</th>
                       <th>{t("Productos")}</th>
-                      <th>{t("Reservas")}</th>
+                      <th>{t("Pedidos")}</th>
+                      <th>{t("Ventas")}</th>
+                      <th>{t("Valoración")}</th>
                       <th>{t("Registro")}</th>
                       <th>{t("Ficha")}</th>
                     </tr>
@@ -331,30 +363,14 @@ export function AdminProducersPanel() {
                             {item.name}
                           </strong>
                           <div className="admin-card-detail" lang="" translate="no">
-                            {item.location}
+                            {[
+                              item.location,
+                              item.ecological ? t("Ecológico") : "",
+                              item.is_example ? t("Ejemplo") : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
                           </div>
-                          {item.is_legacy && (
-                            <span className="admin-tag legacy">Legacy</span>
-                          )}
-                        </td>
-                        <td>
-                          <span
-                            className={
-                              item.active
-                                ? "admin-tag active"
-                                : "admin-tag inactive"
-                            }
-                          >
-                            {item.active ? t("Activo") : t("Inactivo")}
-                          </span>
-                          {item.application_status && (
-                            <div className="admin-card-detail">
-                              {t(
-                                appStatusLabels[item.application_status] ??
-                                  item.application_status,
-                              )}
-                            </div>
-                          )}
                         </td>
                         <td>
                           {item.seller_type
@@ -365,24 +381,59 @@ export function AdminProducersPanel() {
                             : t("Sin especificar")}
                         </td>
                         <td>
-                          {item.products_active} / {item.products_total}
-                        </td>
-                        <td>
-                          {item.orders_total}
-                          {item.orders_pending > 0 && (
+                          <span
+                            className={
+                              item.active
+                                ? "admin-status-text on"
+                                : "admin-status-text off"
+                            }
+                          >
+                            {item.active ? t("Activo") : t("Pausado")}
+                          </span>
+                          {item.application_status && (
                             <div className="admin-card-detail">
-                              {`${t("Pendientes")}: ${item.orders_pending}`}
+                              {t(
+                                appStatusLabels[item.application_status] ??
+                                  item.application_status,
+                              )}
                             </div>
                           )}
                         </td>
-                        <td style={{ whiteSpace: "nowrap" }}>
+                        <td className="admin-tabular">
+                          {item.products_active} / {item.products_total}
+                        </td>
+                        <td className="admin-tabular">
+                          {item.orders_total}
+                          {item.orders_pending > 0 && (
+                            <div className="admin-card-detail">
+                              {`${item.orders_pending} ${t("pend.")}`}
+                            </div>
+                          )}
+                        </td>
+                        <td className="admin-tabular">
+                          {item.gross_cents !== null
+                            ? formatEuroCents(item.gross_cents)
+                            : "—"}
+                        </td>
+                        <td className="admin-tabular">
+                          {item.rating_avg !== null && item.rating_count > 0
+                            ? `${item.rating_avg.toFixed(1)} (${item.rating_count})`
+                            : "—"}
+                        </td>
+                        <td
+                          className="admin-tabular"
+                          style={{ whiteSpace: "nowrap" }}
+                        >
                           {formatDateTime(item.created_at)}
                         </td>
                         <td>
                           <button
                             type="button"
                             className="admin-page-btn"
-                            onClick={() => openProducer(item.id)}
+                            onClick={() => {
+                              setNotice("");
+                              setSelectedId(item.id);
+                            }}
                           >
                             {t("Ver ficha")}
                           </button>
@@ -403,34 +454,59 @@ export function AdminProducersPanel() {
                       <span
                         className={
                           item.active
-                            ? "admin-tag active"
-                            : "admin-tag inactive"
+                            ? "admin-status-text on"
+                            : "admin-status-text off"
                         }
                       >
-                        {item.active ? t("Activo") : t("Inactivo")}
+                        {item.active ? t("Activo") : t("Pausado")}
                       </span>
                     </div>
                     <div className="admin-card-detail" lang="" translate="no">
-                      {item.location} ·{" "}
-                      {item.seller_type
-                        ? t(
-                            sellerTypeLabels[item.seller_type] ??
-                              item.seller_type,
-                          )
-                        : t("Sin especificar")}
-                      {item.is_legacy ? " · Legacy" : ""}
+                      {[
+                        item.location,
+                        item.seller_type
+                          ? t(
+                              sellerTypeLabels[item.seller_type] ??
+                                item.seller_type,
+                            )
+                          : t("Sin especificar"),
+                        item.application_status
+                          ? t(
+                              appStatusLabels[item.application_status] ??
+                                item.application_status,
+                            )
+                          : "",
+                        item.ecological ? t("Ecológico") : "",
+                        item.is_example ? t("Ejemplo") : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </div>
-                    <div className="admin-card-detail">
-                      {`${t("Productos")}: ${item.products_active}/${item.products_total} · ${t("Reservas")}: ${item.orders_total}`}
+                    <div className="admin-card-detail admin-tabular">
+                      {[
+                        `${t("Productos")}: ${item.products_active}/${item.products_total}`,
+                        `${t("Pedidos")}: ${item.orders_total}`,
+                        item.gross_cents !== null
+                          ? formatEuroCents(item.gross_cents)
+                          : "",
+                        item.rating_avg !== null && item.rating_count > 0
+                          ? `${item.rating_avg.toFixed(1)}★ (${item.rating_count})`
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </div>
-                    <div className="admin-card-detail">
+                    <div className="admin-card-detail admin-tabular">
                       {formatDateTime(item.created_at)}
                     </div>
                     <div>
                       <button
                         type="button"
                         className="admin-page-btn"
-                        onClick={() => openProducer(item.id)}
+                        onClick={() => {
+                          setNotice("");
+                          setSelectedId(item.id);
+                        }}
                       >
                         {t("Ver ficha")}
                       </button>
@@ -442,14 +518,14 @@ export function AdminProducersPanel() {
           )}
 
           <div className="admin-pagination">
-            <span>
+            <span className="admin-tabular">
               {`${t("Total")}: ${page.total} · ${t("Página")} ${currentPageNumber} / ${totalPages}`}
             </span>
             <div className="admin-pagination-controls">
               <button
                 type="button"
                 className="admin-page-btn"
-                disabled={loading || offset === 0}
+                disabled={loading || applied.offset === 0}
                 onClick={() =>
                   goToOffset(Math.max(0, applied.offset - applied.limit))
                 }
@@ -467,180 +543,6 @@ export function AdminProducersPanel() {
             </div>
           </div>
         </>
-      )}
-
-      {detailId && (
-        <Modal
-          title={detail?.name ?? t("Ficha del productor")}
-          close={closeModal}
-        >
-          {detailLoading && <SkeletonLines />}
-          {!detailLoading && detailError && (
-            <div className="admin-alert error" role="alert">
-              <AlertCircle size={18} aria-hidden="true" />
-              <span>{detailError}</span>
-            </div>
-          )}
-          {!detailLoading && detail && (
-            <div className="admin-detail-stack">
-              <div className="admin-detail-badges">
-                <span
-                  className={
-                    detail.active ? "admin-tag active" : "admin-tag inactive"
-                  }
-                >
-                  {detail.active ? t("Activo") : t("Inactivo")}
-                </span>
-                {detail.application?.legacy && (
-                  <span className="admin-tag legacy">Legacy</span>
-                )}
-                {detail.ecological && (
-                  <span className="admin-tag">{t("Ecológico")}</span>
-                )}
-              </div>
-
-              <dl className="admin-detail-grid">
-                <div>
-                  <dt>{t("Localidad")}</dt>
-                  <dd lang="" translate="no">
-                    {detail.location}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{t("Modalidad")}</dt>
-                  <dd>
-                    {detail.seller_type
-                      ? t(
-                          sellerTypeLabels[detail.seller_type] ??
-                            detail.seller_type,
-                        )
-                      : t("Sin especificar")}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{t("Registro")}</dt>
-                  <dd>{formatDateTime(detail.created_at)}</dd>
-                </div>
-                <div>
-                  <dt>{t("Propietario (ID)")}</dt>
-                  <dd className="admin-mono" title={detail.owner_id}>
-                    {formatShortId(detail.owner_id)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{t("Productos")}</dt>
-                  <dd>{`${detail.products.active} ${t("activos")} / ${detail.products.inactive} ${t("inactivos")}`}</dd>
-                </div>
-                <div>
-                  <dt>{t("Reservas")}</dt>
-                  <dd>{`${detail.orders.pending} ${t("pendientes")} · ${detail.orders.completed} ${t("completadas")} · ${detail.orders.cancelled} ${t("canceladas")}`}</dd>
-                </div>
-                <div>
-                  <dt>{t("Franjas futuras activas")}</dt>
-                  <dd>
-                    {detail.slots.generated_slots_supported
-                      ? `${detail.slots.active_manual_upcoming} ${t("manuales")} · ${detail.slots.active_generated_upcoming} ${t("automáticas")}`
-                      : `${detail.slots.active_manual_upcoming}`}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{t("Eusko")}</dt>
-                  <dd>
-                    {detail.eusko_notes || detail.eusko_digital
-                      ? [
-                          detail.eusko_notes ? t("Billetes") : "",
-                          detail.eusko_digital ? t("Digital") : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")
-                      : t("No declarado")}
-                  </dd>
-                </div>
-              </dl>
-
-              {detail.description && (
-                <p className="admin-card-detail" lang="" translate="no">
-                  {detail.description}
-                </p>
-              )}
-
-              <div className="admin-alert">
-                <ShieldAlert size={18} aria-hidden="true" />
-                <span>
-                  {detail.active
-                    ? t(
-                        "Desactivar solo oculta la tienda y bloquea nuevas reservas. No cancela pedidos existentes, no modifica stock y no revoca la aprobación. Las franjas automáticas generadas por horario se pausan; el propietario aún podría reactivar su tienda si conserva su aprobación.",
-                      )
-                    : t(
-                        "Activar vuelve a mostrar la tienda y regenera sus franjas automáticas según el horario configurado. No modifica pedidos ni aprobaciones.",
-                      )}
-                </span>
-              </div>
-
-              {!confirming ? (
-                <div className="admin-filter-actions">
-                  <button
-                    type="button"
-                    className={detail.active ? "admin-page-btn" : "primary"}
-                    onClick={() => {
-                      setConfirming(true);
-                      setDetailError("");
-                    }}
-                  >
-                    {detail.active
-                      ? t("Desactivar visibilidad")
-                      : t("Activar visibilidad")}
-                  </button>
-                  <button
-                    type="button"
-                    className="text-button"
-                    onClick={closeModal}
-                  >
-                    {t("Cerrar")}
-                  </button>
-                </div>
-              ) : (
-                <div className="uzta-form">
-                  <label className="admin-field" htmlFor="producer-toggle-reason">
-                    {t("Motivo obligatorio (1–500 caracteres)")}
-                    <textarea
-                      id="producer-toggle-reason"
-                      value={reason}
-                      maxLength={500}
-                      required
-                      disabled={saving}
-                      onChange={(e) => setReason(e.target.value)}
-                    />
-                  </label>
-                  <div className="admin-filter-actions">
-                    <button
-                      type="button"
-                      className="primary"
-                      disabled={saving || reason.trim().length === 0}
-                      onClick={() => void applyToggle()}
-                    >
-                      {detail.active
-                        ? t("Confirmar desactivación")
-                        : t("Confirmar activación")}
-                    </button>
-                    <button
-                      type="button"
-                      className="text-button"
-                      disabled={saving}
-                      onClick={() => {
-                        setConfirming(false);
-                        setReason("");
-                        setDetailError("");
-                      }}
-                    >
-                      {t("Cancelar")}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </Modal>
       )}
     </>
   );

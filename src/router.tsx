@@ -307,12 +307,29 @@ function AdminRouteComponent() {
     </Suspense>
   );
 }
+const adminUuidRe =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function parseOptionalUuid(value: unknown): string | undefined {
+  return typeof value === "string" && adminUuidRe.test(value) ? value : undefined;
+}
 const admin = createRoute({
   getParentRoute: () => root,
   path: "/admin",
-  validateSearch: (s: Record<string, unknown>): { seccion?: string } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): {
+    seccion?: string;
+    productor?: string;
+    producto?: string;
+    pedido?: string;
+    cliente?: string;
+  } => ({
     seccion:
       typeof s.seccion === "string" ? parseAdminSection(s.seccion) : undefined,
+    productor: parseOptionalUuid(s.productor),
+    producto: parseOptionalUuid(s.producto),
+    pedido: parseOptionalUuid(s.pedido),
+    cliente: parseOptionalUuid(s.cliente),
   }),
   component: AdminRouteComponent,
 });
