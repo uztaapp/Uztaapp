@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouterState } from "@tanstack/react-router";
+import { stripBasePath } from "./demo-base-path";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -41,18 +42,18 @@ export function NavigationOrigin({ children }: { children: ReactNode }) {
   } catch {
     /* Navigation still works when storage is unavailable. */
   }
-  const section = valid(location.pathname)
-    ? location.pathname
-    : location.pathname === "/privacidad" ||
-        location.pathname === "/condiciones"
+  const canonicalPath = stripBasePath(location.pathname);
+  const section = valid(canonicalPath)
+    ? canonicalPath
+    : canonicalPath === "/privacidad" || canonicalPath === "/condiciones"
       ? "/perfil"
-      : location.pathname === "/vender"
+      : canonicalPath === "/vender"
         ? (location.state.sellReturnTo ?? "/perfil")
-        : location.pathname === "/productor"
-        ? valid(saved)
-          ? saved
-          : (previous.current ?? "/")
-        : null;
+        : canonicalPath === "/productor"
+          ? valid(saved)
+            ? saved
+            : (previous.current ?? "/")
+          : null;
   useEffect(() => {
     previous.current = section;
     if (section) {

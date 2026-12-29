@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, Play, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import config from "../../../config/uzta-cloud.public.json";
 import legalConfig from "../../../config/uzta-legal.public.json";
+import { setDemoEnabled, useDemoEnabled } from "../../demo/demo-access";
 import {
   AdminRpcError,
   fetchAdminOverview,
@@ -19,6 +20,7 @@ const featureLabels: Record<string, string> = {
 
 export function AdminSettingsPanel() {
   useLanguage();
+  const demoEnabled = useDemoEnabled();
   const [data, setData] = useState<AdminOverview | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -123,6 +125,50 @@ export function AdminSettingsPanel() {
         </div>
         <p className="admin-card-detail">
           {`${t("Datos de ejemplo configurados")}: ${config.knownExampleProducerIds.length} ${t("productor")} · ${config.knownExampleProductIds.length} ${t("producto")}. ${t("Estos registros no se borran; se excluyen por defecto de las métricas comerciales.")}`}
+        </p>
+      </section>
+
+      <section className="admin-panel" aria-labelledby="admin-demo-title">
+        <h2 id="admin-demo-title">{t("Entorno de demostración")}</h2>
+        <p className="admin-card-detail">
+          {t(
+            "Muestra UZTA a productores locales con 12 explotaciones, 60 productos, 20 valoraciones y 24 pedidos ficticios totalmente aislados de Supabase.",
+          )}
+        </p>
+        <div className="admin-flags-grid">
+          <div className="admin-flag-item">
+            <span>{t("Acceso al entorno de demostración")}</span>
+            <span
+              className={
+                demoEnabled ? "admin-flag-state on" : "admin-flag-state"
+              }
+            >
+              {demoEnabled ? t("Activo") : t("Desactivado")}
+            </span>
+          </div>
+        </div>
+        <div className="admin-filter-actions">
+          <button
+            type="button"
+            className="admin-page-btn"
+            aria-pressed={demoEnabled}
+            onClick={() => setDemoEnabled(!demoEnabled)}
+          >
+            {demoEnabled
+              ? t("Desactivar demostración")
+              : t("Activar demostración")}
+          </button>
+          {demoEnabled && (
+            <Link to="/demo" className="primary">
+              <Play size={15} aria-hidden="true" />
+              <span>{t("Ver demostración")}</span>
+            </Link>
+          )}
+        </div>
+        <p className="admin-card-detail">
+          {t(
+            "Este interruptor se guarda únicamente en este navegador (localStorage) y no modifica Supabase, permisos ni comisiones.",
+          )}
         </p>
       </section>
 

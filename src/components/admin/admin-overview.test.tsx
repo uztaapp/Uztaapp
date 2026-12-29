@@ -188,19 +188,34 @@ describe("AdminOverviewPanel (Block 1 Control Center)", () => {
     render(<AdminOverviewPanel />);
 
     await waitFor(() => {
-      expect(screen.getByText("Centro de control")).toBeInTheDocument();
+      expect(screen.getByText("Resumen de UZTA")).toBeInTheDocument();
     });
     const kpis = within(
       screen.getByRole("region", { name: "Indicadores principales" }),
     );
+    expect(kpis.getByText("Ventas completadas de productores")).toBeInTheDocument();
+    expect(kpis.getByText("Pedidos completados")).toBeInTheDocument();
+    expect(kpis.getByText("Productores activos")).toBeInTheDocument();
+    expect(kpis.getByText("Productos publicados")).toBeInTheDocument();
     expect(kpis.getByText(/48,50\s€/)).toBeInTheDocument();
+    // Explicit separation between producer sales and UZTA own commission revenue
+    expect(
+      screen.getByText(/Ingresos propios de UZTA \(comisiones\)/),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Excluidos de las métricas/)).toBeInTheDocument();
+    expect(screen.getByText(/Tareas pendientes/)).toBeInTheDocument();
+    expect(screen.getByText(/Incidencias que requieren atención/)).toBeInTheDocument();
     expect(screen.getByText(/1 solicitud de productor pendiente/)).toBeInTheDocument();
     expect(screen.getByText(/1 pedido pendiente con recogida vencida/)).toBeInTheDocument();
     // Zero-count attention categories must be hidden.
-    expect(screen.queryByText(/incidencia de reposición/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/reseña reciente/)).not.toBeInTheDocument();
-    // Business activity present.
+    expect(screen.queryByText(/desbordamiento de stock/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/reseña de 1–2 estrellas/)).not.toBeInTheDocument();
+    // Quick links & business activity present.
+    expect(screen.getByRole("link", { name: /Consultar productores/ })).toHaveAttribute("href", "/admin?seccion=productores");
+    expect(screen.getByRole("link", { name: /Buscar productos/ })).toHaveAttribute("href", "/admin?seccion=productos");
+    expect(screen.getByRole("link", { name: /Buscar pedidos/ })).toHaveAttribute("href", "/admin?seccion=pedidos");
+    expect(screen.getByRole("link", { name: /Revisar incidencias/ })).toHaveAttribute("href", "/admin?seccion=incidencias");
+    expect(screen.getByRole("link", { name: /Ver toda la actividad/ })).toHaveAttribute("href", "/admin?seccion=actividad");
     expect(screen.getByText("Miel de Gipuzkoa")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /evolución diaria de pedidos/i })).toBeInTheDocument();
   });
@@ -240,7 +255,7 @@ describe("AdminOverviewPanel (Block 1 Control Center)", () => {
     );
   });
 
-  it("shows calm all-clear message when no attention items are pending", async () => {
+  it("shows calm all-clear message when no tasks or incidents are pending", async () => {
     fetchAdminDashboardMock.mockResolvedValue(
       buildDashboard({
         attention: {
@@ -259,39 +274,57 @@ describe("AdminOverviewPanel (Block 1 Control Center)", () => {
     render(<AdminOverviewPanel />);
     await waitFor(() => {
       expect(
-        screen.getByText(/No hay solicitudes pendientes, recogidas vencidas/),
+        screen.getByText(/No hay solicitudes pendientes ni recogidas vencidas/),
       ).toBeInTheDocument();
     });
+    expect(
+      screen.getByText(/No hay incidencias de stock ni reseñas bajas/),
+    ).toBeInTheDocument();
     expect(
       screen.getByText(/Todavía no hay actividad comercial registrada/),
     ).toBeInTheDocument();
   });
 
-  it("keeps unimplemented sections non-clickable in AdminShell and separates system links", () => {
+  it("renders the 4-group, 12-item navigation, header identity, sign-out, collapse, and drawer", () => {
+    const onSignOut = vi.fn();
     render(
-      <AdminShell section="inicio">
+      <AdminShell section="inicio" onSignOut={onSignOut}>
         <div>Contenido</div>
       </AdminShell>,
     );
 
+    const topbar = within(
+      screen.getByRole("banner", { name: "Barra superior de administración" }),
+    );
+    expect(topbar.getByText("CENTRO DE ADMINISTRACIÓN")).toBeInTheDocument();
+    expect(topbar.getByText("Entorno privado")).toBeInTheDocument();
+    expect(topbar.getByRole("link", { name: "Mi perfil" })).toHaveAttribute(
+      "href",
+      "/perfil",
+    );
+    fireEvent.click(topbar.getByRole("button", { name: "Cerrar sesión" }));
+    expect(onSignOut).toHaveBeenCalledTimes(1);
+
     const sidebar = within(
       screen.getByRole("complementary", { name: "Navegación de administración" }),
     );
+    expect(sidebar.getByRole("navigation", { name: "General" })).toBeInTheDocument();
+    expect(sidebar.getByRole("navigation", { name: "Gestión" })).toBeInTheDocument();
+    expect(sidebar.getByRole("navigation", { name: "Negocio" })).toBeInTheDocument();
+    expect(sidebar.getByRole("navigation", { name: "Sistema" })).toBeInTheDocument();
+
     expect(sidebar.getByRole("link", { name: "Inicio" })).toHaveAttribute(
       "href",
       "/admin?seccion=inicio",
+    );
+    expect(sidebar.getByRole("link", { name: "Actividad" })).toHaveAttribute(
+      "href",
+      "/admin?seccion=actividad",
     );
     expect(sidebar.getByRole("link", { name: "Productores" })).toHaveAttribute(
       "href",
       "/admin?seccion=productores",
     );
-    expect(sidebar.getByRole("link", { name: "Configuración" })).toHaveAttribute(
-      "href",
-      "/admin?seccion=configuracion",
-    );
-    expect(
-      sidebar.getByRole("link", { name: "Actividad administrativa" }),
-    ).toHaveAttribute("href", "/admin?seccion=actividad");
     expect(sidebar.getByRole("link", { name: "Productos" })).toHaveAttribute(
       "href",
       "/admin?seccion=productos",
@@ -312,8 +345,39 @@ describe("AdminOverviewPanel (Block 1 Control Center)", () => {
       "href",
       "/admin?seccion=finanzas",
     );
+    expect(sidebar.getByRole("link", { name: "Informes" })).toHaveAttribute(
+      "href",
+      "/admin/reports",
+    );
     expect(
       sidebar.getByRole("link", { name: "Reseñas e incidencias" }),
     ).toHaveAttribute("href", "/admin?seccion=resenas");
+    expect(sidebar.getByRole("link", { name: "Configuración" })).toHaveAttribute(
+      "href",
+      "/admin?seccion=configuracion",
+    );
+    expect(sidebar.getByRole("link", { name: "Auditoría" })).toHaveAttribute(
+      "href",
+      "/admin?seccion=auditoria",
+    );
+
+    // Toggle sidebar collapse
+    const collapseBtn = screen.getByRole("button", { name: "Contraer barra lateral" });
+    fireEvent.click(collapseBtn);
+    expect(
+      screen.getByRole("button", { name: "Expandir barra lateral" }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    // Open and close mobile/tablet drawer
+    fireEvent.click(
+      screen.getByRole("button", { name: "Abrir menú de administración" }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Menú de administración" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cerrar menú" }));
+    expect(
+      screen.queryByRole("dialog", { name: "Menú de administración" }),
+    ).not.toBeInTheDocument();
   });
 });

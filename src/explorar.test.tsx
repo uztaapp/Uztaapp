@@ -254,3 +254,118 @@ test("six matching producers open in list and an explicit map choice survives fi
     screen.queryByRole("button", { name: "Marcador Ferme de l’Urki" }),
   ).toBeNull();
 });
+
+test("horizontal category bar is hidden on map view, appears on list view with Todas plus 14 categories, and reuses Explorar filter state", async () => {
+  await open();
+  // Hidden in map view by default when <= 5 producers
+  expect(
+    screen.queryByRole("group", { name: "Categorías" }),
+  ).not.toBeInTheDocument();
+
+  // Appears in list view
+  fireEvent.click(screen.getByRole("button", { name: "Lista" }));
+  const bar = within(screen.getByRole("group", { name: "Categorías" }));
+  const buttons = bar.getAllByRole("button");
+  expect(buttons).toHaveLength(15);
+  expect(buttons[0]).toHaveTextContent("Todas");
+  expect(buttons[0]).toHaveAttribute("aria-pressed", "true");
+  expect(buttons[0].querySelector("img")).toHaveAttribute(
+    "src",
+    "/brand/icons/basket.png",
+  );
+  for (const button of buttons) {
+    expect(button.querySelector("img")?.getAttribute("src")).toMatch(
+      /^\/brand\/icons\/[a-z]+\.png$/,
+    );
+  }
+
+  fireEvent.click(bar.getByRole("button", { name: "Miel" }));
+  expect(bar.getByRole("button", { name: "Miel" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(bar.getByRole("button", { name: "Todas" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  expect(
+    screen.getByRole("region", { name: "Lista de productores" }),
+  ).toHaveTextContent("Huerta Lorea");
+  expect(
+    screen.getByRole("region", { name: "Lista de productores" }),
+  ).not.toHaveTextContent("Ferme de l’Urki");
+
+  // Syncs with the Filtros select without duplicate state
+  fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+  expect(screen.getByLabelText("Categoría")).toHaveValue("Miel");
+
+  // Switching back to map view hides the horizontal category bar while keeping the filter active
+  fireEvent.click(screen.getByRole("button", { name: "Mapa" }));
+  expect(
+    screen.queryByRole("group", { name: "Categorías" }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Marcador Huerta Lorea" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Marcador Ferme de l’Urki" }),
+  ).not.toBeInTheDocument();
+
+  // Back to list view and reset via Todas
+  fireEvent.click(screen.getByRole("button", { name: "Lista" }));
+  const listBar = within(screen.getByRole("group", { name: "Categorías" }));
+  fireEvent.click(listBar.getByRole("button", { name: "Todas" }));
+  expect(listBar.getByRole("button", { name: "Todas" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(
+    screen.getByRole("region", { name: "Lista de productores" }),
+  ).toHaveTextContent("Ferme de l’Urki");
+});
+
+test("opening /explorar?categoria=Miel starts in list view with Miel selected", async () => {
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({ initialEntries: ["/explorar?categoria=Miel"] }),
+  });
+  await router.load();
+  render(<RouterProvider router={router} />);
+  await screen.findByRole("heading", { name: t("Productores"), level: 1 });
+  expect(screen.getByRole("button", { name: "Lista" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const bar = within(screen.getByRole("group", { name: "Categorías" }));
+  expect(bar.getByRole("button", { name: "Miel" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(
+    screen.getByRole("region", { name: "Lista de productores" }),
+  ).toHaveTextContent("Huerta Lorea");
+});
+
+test.each([
+  ["fr", "Liste", "Catégories", "Toutes", "Œufs"],
+  ["en", "List", "Categories", "All", "Eggs"],
+  ["eu", "Zerrenda", "Kategoriak", "Guztiak", "Arrautzak"],
+])(
+  "category bar uses %s translations cleanly in list view",
+  async (language, listLabel, groupLabel, allLabel, eggsLabel) => {
+    setLanguage(language as Language);
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: listLabel }));
+    const bar = within(screen.getByRole("group", { name: groupLabel }));
+    expect(bar.getByRole("button", { name: allLabel })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(bar.getByRole("button", { name: eggsLabel }));
+    expect(bar.getByRole("button", { name: eggsLabel })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  },
+);
+

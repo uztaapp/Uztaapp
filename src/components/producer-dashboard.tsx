@@ -16,8 +16,11 @@ import {
   CheckCircle2,
   Truck,
   UserRound,
+  ShieldCheck,
 } from "lucide-react";
 import { useUzta } from "../app-context";
+import { useScopedPath } from "./demo-base-path";
+import { useVerifiedAdminAccess } from "../lib/use-admin-access";
 import { useState } from "react";
 import { producerActivity } from "../lib/producer-activity";
 import { reservationCode } from "../lib/checkout-receipt";
@@ -39,7 +42,13 @@ const items = [
 ] as const;
 export function ProducerDashboard({ section = "panel" }: { section?: string }) {
   useLanguage();
-  const { data, managedFarmId, mode } = useUzta();
+  const { data, managedFarmId, mode, userId } = useUzta();
+  const scoped = useScopedPath();
+  const isVerifiedAdmin = useVerifiedAdminAccess(
+    mode,
+    data.sessionActive,
+    userId,
+  );
   const farm = data.farms.find((f) => f.id === managedFarmId);
   if (
     !farm ||
@@ -52,7 +61,7 @@ export function ProducerDashboard({ section = "panel" }: { section?: string }) {
   const add = (
     <Link
       className="primary dashboard-add"
-      to="/perfil"
+      to={scoped("/perfil") as "/perfil"}
       search={{ apartado: "nuevo" }}
     >
       <Plus size={18} />
@@ -72,7 +81,11 @@ export function ProducerDashboard({ section = "panel" }: { section?: string }) {
       );
     return (
       <Link
-        to={key === "pedidos" ? "/pedidos" : "/perfil"}
+        to={
+          scoped(key === "pedidos" ? "/pedidos" : "/perfil") as
+            | "/pedidos"
+            | "/perfil"
+        }
         search={key === "pedidos" ? { vista: "productor" } : { apartado: key }}
         className={section === key ? "selected" : ""}
       >
@@ -92,9 +105,15 @@ export function ProducerDashboard({ section = "panel" }: { section?: string }) {
         {items.map(([label, key, Icon]) => (
           <div key={key}>{destination(label, key, Icon)}</div>
         ))}
+        {isVerifiedAdmin && (
+          <Link className="dashboard-public" to="/admin">
+            <ShieldCheck size={16} aria-hidden="true" />
+            {t("Administración")}
+          </Link>
+        )}
         <Link
           className="dashboard-public"
-          to="/productor"
+          to={scoped("/productor") as "/productor"}
           search={{ tienda: farm.id }}
         >
           <ExternalLink size={16} />
@@ -137,7 +156,8 @@ function ProducerActivity({
   farm: Farm;
   activity: ReturnType<typeof producerActivity>;
 }) {
-  const { data } = useUzta();
+  const { data, mode } = useUzta();
+  const scoped = useScopedPath();
   const [expanded, setExpanded] = useState(false);
   const tasks = [
     ...activity.pending
@@ -227,7 +247,7 @@ function ProducerActivity({
         {metrics.map(({ value, label, Icon, color, to, search }) => (
           <Link
             key={label}
-            to={to}
+            to={scoped(to) as "/perfil" | "/pedidos"}
             search={search}
             className={`metric ${color}`}
           >
@@ -245,12 +265,15 @@ function ProducerActivity({
         className="dashboard-status-strip"
         aria-label={t("Resumen de actividad")}
       >
-        <Link to="/perfil" search={{ apartado: "productos" }}>
+        <Link
+          to={scoped("/perfil") as "/perfil"}
+          search={{ apartado: "productos" }}
+        >
           <strong>{activity.available.length}</strong>
           <span>{t("Disponibles")}</span>
         </Link>
         <Link
-          to="/perfil"
+          to={scoped("/perfil") as "/perfil"}
           search={{ apartado: "productos" }}
           className={activity.depleted.length > 0 ? "needs-attention" : undefined}
         >
@@ -258,7 +281,7 @@ function ProducerActivity({
           <span>{t("Agotados")}</span>
         </Link>
         <Link
-          to="/pedidos"
+          to={scoped("/pedidos") as "/pedidos"}
           search={{ vista: "productor" }}
           className={
             activity.collectionDue.size > 0 ? "needs-attention" : undefined
@@ -271,7 +294,7 @@ function ProducerActivity({
       <div className="activity-quick" aria-label={t("Gestión rápida")}>
         <Link
           className="activity-add"
-          to="/perfil"
+          to={scoped("/perfil") as "/perfil"}
           search={{ apartado: "nuevo" }}
         >
           <Plus size={25} aria-hidden="true" />
@@ -281,7 +304,10 @@ function ProducerActivity({
           </span>
           <ChevronRight size={19} aria-hidden="true" />
         </Link>
-        <Link to="/perfil" search={{ apartado: "productos" }}>
+        <Link
+          to={scoped("/perfil") as "/perfil"}
+          search={{ apartado: "productos" }}
+        >
           <RefreshCw size={22} aria-hidden="true" />
           {t("Reponer producto")}
         </Link>
@@ -295,7 +321,7 @@ function ProducerActivity({
             <h2 id="activity-pickups-title">{t("Preparación de recogidas")}</h2>
             <Link
               className="text-button"
-              to="/pedidos"
+              to={scoped("/pedidos") as "/pedidos"}
               search={{ vista: "productor" }}
             >
               {t("Ver todas")}
@@ -325,7 +351,7 @@ function ProducerActivity({
                 {group.orders.map((order) => (
                   <li key={order.id}>
                     <Link
-                      to="/pedidos"
+                      to={scoped("/pedidos") as "/pedidos"}
                       search={{ vista: "productor", pedido: order.id }}
                     >
                       <span>
@@ -378,7 +404,7 @@ function ProducerActivity({
             <Link
               className="activity-task"
               key={id}
-              to={to}
+              to={scoped(to) as "/pedidos" | "/perfil"}
               search={search}
               aria-label={`${t(label)} · ${title}`}
             >
@@ -454,14 +480,21 @@ function ProducerActivity({
             to: "/perfil",
             search: { apartado: "cuenta" },
           },
-        ].map(({ label, Icon, to, search }) => (
-          <Link key={label} to={to} search={search}>
+        ].filter((entry) => mode !== "demo" || entry.label !== "Mis ventas").map(({ label, Icon, to, search }) => (
+          <Link
+            key={label}
+            to={scoped(to) as "/perfil" | "/pedidos"}
+            search={search}
+          >
             <Icon size={21} aria-hidden="true" />
             <span>{t(label)}</span>
             <ChevronRight size={17} aria-hidden="true" />
           </Link>
         ))}
-        <Link to="/productor" search={{ tienda: farm.id }}>
+        <Link
+          to={scoped("/productor") as "/productor"}
+          search={{ tienda: farm.id }}
+        >
           <ExternalLink size={21} aria-hidden="true" />
           <span>{t("Ver mi perfil público")}</span>
           <ChevronRight size={17} aria-hidden="true" />

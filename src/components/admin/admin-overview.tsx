@@ -1,5 +1,20 @@
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, ArrowRight, RefreshCw } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  ClipboardList,
+  Coins,
+  Euro,
+  MessageSquare,
+  MessageSquareWarning,
+  Package,
+  RefreshCw,
+  ShoppingBasket,
+  Store,
+  XCircle,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   AdminRpcError,
@@ -20,13 +35,44 @@ import {
   StatusDistributionBar,
 } from "./admin-charts";
 
-const activityLabels: Record<DashboardActivityItem["kind"], string> = {
-  order_created: "Nuevo pedido pendiente",
-  order_completed: "Pedido completado",
-  order_cancelled: "Pedido cancelado",
-  producer_joined: "Nuevo productor registrado",
-  product_added: "Nuevo producto añadido",
-  review_posted: "Nueva reseña recibida",
+const activityMeta: Record<
+  DashboardActivityItem["kind"],
+  {
+    label: string;
+    tone: "forest" | "neutral" | "warn" | "danger";
+    icon: typeof CheckCircle2;
+  }
+> = {
+  order_created: {
+    label: "Nuevo pedido pendiente",
+    tone: "neutral",
+    icon: ShoppingBasket,
+  },
+  order_completed: {
+    label: "Pedido completado",
+    tone: "forest",
+    icon: CheckCircle2,
+  },
+  order_cancelled: {
+    label: "Pedido cancelado",
+    tone: "danger",
+    icon: XCircle,
+  },
+  producer_joined: {
+    label: "Nuevo productor registrado",
+    tone: "forest",
+    icon: Store,
+  },
+  product_added: {
+    label: "Nuevo producto añadido",
+    tone: "neutral",
+    icon: Package,
+  },
+  review_posted: {
+    label: "Nueva reseña recibida",
+    tone: "warn",
+    icon: MessageSquare,
+  },
 };
 
 type AttentionRow = {
@@ -34,13 +80,38 @@ type AttentionRow = {
   severity: "urgent" | "warn" | "info";
   title: string;
   detail: string;
-  linkTo?: "solicitudes" | "productores" | "productos" | "recogidas" | "resenas" | "incidencias";
-  linkLabel?: string;
-  pendingNote?: string;
+  linkTo:
+    | "solicitudes"
+    | "productores"
+    | "productos"
+    | "recogidas"
+    | "resenas"
+    | "incidencias";
+  linkLabel: string;
   samples?: string[];
 };
 
-function buildAttentionRows(data: AdminDashboard): AttentionRow[] {
+function formatCurrentLongDate(): string {
+  try {
+    return new Intl.DateTimeFormat("es-ES", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Buenos días";
+  if (hour < 20) return "Buenas tardes";
+  return "Buenas noches";
+}
+
+function buildPendingTaskRows(data: AdminDashboard): AttentionRow[] {
   const rows: AttentionRow[] = [];
   const { attention } = data;
 
@@ -70,7 +141,9 @@ function buildAttentionRows(data: AdminDashboard): AttentionRow[] {
           ? t("pedido pendiente con recogida vencida")
           : t("pedidos pendientes con recogida vencida")
       }`,
-      detail: t("Su ventana de recogida terminó y siguen sin marcarse como completados ni cancelados."),
+      detail: t(
+        "Su ventana de recogida terminó y siguen sin marcarse como completados ni cancelados.",
+      ),
       linkTo: "recogidas",
       linkLabel: t("Ver recogidas"),
       samples: attention.overdue_pickups.items.map(
@@ -80,16 +153,60 @@ function buildAttentionRows(data: AdminDashboard): AttentionRow[] {
     });
   }
 
+  if (attention.active_producers_without_products.count > 0) {
+    rows.push({
+      key: "active_producers_without_products",
+      severity: "info",
+      title: `${attention.active_producers_without_products.count} ${
+        attention.active_producers_without_products.count === 1
+          ? t("productor activo sin productos publicados")
+          : t("productores activos sin productos publicados")
+      }`,
+      detail: t(
+        "Están visibles en UZTA pero no tienen ningún producto activo en su escaparate.",
+      ),
+      linkTo: "productores",
+      linkLabel: t("Ver productores"),
+      samples: attention.active_producers_without_products.items.map((item) =>
+        item.location ? `${item.name} · ${item.location}` : item.name,
+      ),
+    });
+  }
+
+  if (attention.sold_out_active_products.count > 0) {
+    rows.push({
+      key: "sold_out_active_products",
+      severity: "info",
+      title: `${attention.sold_out_active_products.count} ${
+        attention.sold_out_active_products.count === 1
+          ? t("producto publicado agotado")
+          : t("productos publicados agotados")
+      }`,
+      detail: t(
+        "Siguen activos en el catálogo con stock 0 (no próximos de temporada).",
+      ),
+      linkTo: "productos",
+      linkLabel: t("Ver productos"),
+    });
+  }
+
+  return rows;
+}
+
+function buildIncidentRows(data: AdminDashboard): AttentionRow[] {
+  const rows: AttentionRow[] = [];
+  const { attention } = data;
+
   if (attention.stock_overflow.count > 0) {
     rows.push({
       key: "stock_overflow",
       severity: "urgent",
       title: `${attention.stock_overflow.count} ${
         attention.stock_overflow.count === 1
-          ? t("incidencia de reposición de stock")
-          : t("incidencias de reposición de stock")
+          ? t("desbordamiento de stock sin resolver")
+          : t("desbordamientos de stock sin resolver")
       }`,
-      detail: `${attention.stock_overflow.units} ${t("unidades excedentes sin revisar tras cancelaciones.")}`,
+      detail: `${attention.stock_overflow.units} ${t("unidades excedentes tras cancelaciones.")}`,
       linkTo: "incidencias",
       linkLabel: t("Revisar incidencias"),
       samples: attention.stock_overflow.items.map(
@@ -108,7 +225,9 @@ function buildAttentionRows(data: AdminDashboard): AttentionRow[] {
           ? t("productor pausado con pedidos pendientes")
           : t("productores pausados con pedidos pendientes")
       }`,
-      detail: t("No aparecen en la tienda, pero todavía tienen reservas abiertas por entregar."),
+      detail: t(
+        "No aparecen en la tienda, pero todavía tienen reservas abiertas por entregar.",
+      ),
       linkTo: "productores",
       linkLabel: t("Ver productores"),
       samples: attention.paused_producers_with_pending.items.map(
@@ -123,12 +242,12 @@ function buildAttentionRows(data: AdminDashboard): AttentionRow[] {
       severity: "warn",
       title: `${attention.low_reviews.count} ${
         attention.low_reviews.count === 1
-          ? t("reseña reciente de 1–2 estrellas")
-          : t("reseñas recientes de 1–2 estrellas")
+          ? t("reseña de 1–2 estrellas para revisar")
+          : t("reseñas de 1–2 estrellas para revisar")
       }`,
       detail: `${t("En los últimos")} ${data.period_days} ${t("días")}.`,
       linkTo: "resenas",
-      linkLabel: t("Ver reseñas"),
+      linkLabel: t("Revisar reseñas"),
       samples: attention.low_reviews.items.map(
         (item) =>
           `${item.producer_name} · ${item.rating}/5${item.comment_excerpt ? ` · “${item.comment_excerpt}”` : ""}${item.comment_hidden ? ` (${t("Oculta")})` : ""}`,
@@ -136,41 +255,39 @@ function buildAttentionRows(data: AdminDashboard): AttentionRow[] {
     });
   }
 
-  if (attention.active_producers_without_products.count > 0) {
-    rows.push({
-      key: "active_producers_without_products",
-      severity: "info",
-      title: `${attention.active_producers_without_products.count} ${
-        attention.active_producers_without_products.count === 1
-          ? t("productor activo sin productos publicados")
-          : t("productores activos sin productos publicados")
-      }`,
-      detail: t("Están visibles en UZTA pero no tienen ningún producto activo en su escaparate."),
-      linkTo: "productores",
-      linkLabel: t("Ver productores"),
-      samples: attention.active_producers_without_products.items.map(
-        (item) => (item.location ? `${item.name} · ${item.location}` : item.name),
-      ),
-    });
-  }
-
-  if (attention.sold_out_active_products.count > 0) {
-    rows.push({
-      key: "sold_out_active_products",
-      severity: "info",
-      title: `${attention.sold_out_active_products.count} ${
-        attention.sold_out_active_products.count === 1
-          ? t("producto publicado agotado")
-          : t("productos publicados agotados")
-      }`,
-      detail: t("Siguen activos en el catálogo con stock 0 (no próximos de temporada)."),
-      linkTo: "productos",
-      linkLabel: t("Ver productos"),
-    });
-  }
-
   return rows;
 }
+
+const quickLinks = [
+  {
+    key: "productores",
+    seccion: "productores",
+    title: "Consultar productores",
+    description: "Directorio, estado y solicitudes",
+    icon: Store,
+  },
+  {
+    key: "productos",
+    seccion: "productos",
+    title: "Buscar productos",
+    description: "Catálogo, disponibilidad y stock",
+    icon: Package,
+  },
+  {
+    key: "pedidos",
+    seccion: "pedidos",
+    title: "Buscar pedidos",
+    description: "Historial, detalle y estados",
+    icon: ShoppingBasket,
+  },
+  {
+    key: "incidencias",
+    seccion: "incidencias",
+    title: "Revisar incidencias",
+    description: "Stock, recogidas y reseñas",
+    icon: MessageSquareWarning,
+  },
+] as const;
 
 export function AdminOverviewPanel() {
   useLanguage();
@@ -206,7 +323,8 @@ export function AdminOverviewPanel() {
     };
   }, [period, includeExamples, revision]);
 
-  const attentionRows = data ? buildAttentionRows(data) : [];
+  const taskRows = data ? buildPendingTaskRows(data) : [];
+  const incidentRows = data ? buildIncidentRows(data) : [];
   const hasDetectedExamples = Boolean(
     data &&
       (data.examples.detected_producers > 0 ||
@@ -214,17 +332,26 @@ export function AdminOverviewPanel() {
         data.examples.detected_orders > 0),
   );
 
+  const currentDate = formatCurrentLongDate();
+  const greeting = getGreeting();
+
   return (
-    <>
-      <header className="admin-header">
-        <div>
-          <h1>{t("Centro de control")}</h1>
-          <p>
+    <div className="adm-home">
+      <header className="adm-home-hero">
+        <div className="adm-home-title-block">
+          <span className="adm-eyebrow">
+            {`${t(greeting)} · ${currentDate}`}
+          </span>
+          <h1>{t("Resumen de UZTA")}</h1>
+          <p className="adm-home-subtitle">
             {data
-              ? `${t("Actualizado")} ${formatDateTime(data.generated_at)} · ${data.period_start} — ${data.period_end} (UTC)`
-              : t("Situación comercial y prioridades operativas de UZTA.")}
+              ? `${t("Indicadores operativos y comerciales")} · ${t("Actualizado")} ${formatDateTime(data.generated_at)}`
+              : t(
+                  "Visión ejecutiva de productores, pedidos, ventas e incidencias activas.",
+                )}
           </p>
         </div>
+
         <div className="admin-header-controls">
           <div
             className="admin-segmented"
@@ -236,9 +363,7 @@ export function AdminOverviewPanel() {
                 key={days}
                 type="button"
                 className={
-                  period === days
-                    ? "admin-seg-btn active"
-                    : "admin-seg-btn"
+                  period === days ? "admin-seg-btn active" : "admin-seg-btn"
                 }
                 aria-pressed={period === days}
                 onClick={() => setPeriod(days)}
@@ -257,7 +382,9 @@ export function AdminOverviewPanel() {
             aria-pressed={includeExamples}
             onClick={() => setIncludeExamples((prev) => !prev)}
           >
-            {includeExamples ? t("Incluyendo ejemplos") : t("Sin datos de ejemplo")}
+            {includeExamples
+              ? t("Incluyendo ejemplos")
+              : t("Sin datos de ejemplo")}
           </button>
           <button
             type="button"
@@ -294,217 +421,258 @@ export function AdminOverviewPanel() {
 
       {!loading && data && (
         <>
+          {/* 4 Primary Executive KPIs */}
           <section
-            className="admin-kpi-strip"
+            className="adm-kpi-grid adm-kpi-grid-4"
             aria-label={t("Indicadores principales")}
           >
-            <article className="admin-kpi">
-              <span className="admin-kpi-label">{t("Volumen bruto")}</span>
+            <Link
+              to="/admin"
+              search={{ seccion: "finanzas" }}
+              className="adm-kpi-card adm-kpi-featured"
+            >
+              <div className="adm-kpi-top">
+                <span className="adm-kpi-label">
+                  {t("Ventas completadas de productores")}
+                </span>
+                <span className="adm-kpi-icon featured" aria-hidden="true">
+                  <Euro size={17} strokeWidth={1.9} />
+                </span>
+              </div>
               {data.revenue.available ? (
                 <>
-                  <strong className="admin-kpi-value admin-tabular">
+                  <strong className="adm-kpi-value admin-tabular">
                     {formatEuroCents(data.revenue.gross_cents_period)}
                   </strong>
-                  <span className="admin-kpi-meta">
-                    {`${data.revenue.sales_count_period} ${t("ventas")} (${period} d.) · ${formatEuroCents(data.revenue.gross_cents_all)} ${t("acumulado")}`}
+                  <span className="adm-kpi-meta admin-tabular">
+                    {`${data.revenue.sales_count_period} ${t("ventas")} (${period} d.) · ${t("Histórico")}: ${formatEuroCents(data.revenue.gross_cents_all)}`}
                   </span>
                 </>
               ) : (
-                <>
-                  <strong className="admin-kpi-value unavailable">
-                    {t("No disponible")}
-                  </strong>
-                  <span className="admin-kpi-meta">
-                    {t("Tabla de ventas no aplicada.")}
-                  </span>
-                </>
+                <strong className="adm-kpi-value unavailable">
+                  {t("No disponible")}
+                </strong>
               )}
-            </article>
+            </Link>
 
-            <article className="admin-kpi">
-              <span className="admin-kpi-label">{t("Pedidos completados")}</span>
+            <Link
+              to="/admin"
+              search={{ seccion: "pedidos" }}
+              className="adm-kpi-card"
+            >
+              <div className="adm-kpi-top">
+                <span className="adm-kpi-label">
+                  {t("Pedidos completados")}
+                </span>
+                <span className="adm-kpi-icon" aria-hidden="true">
+                  <ShoppingBasket size={17} strokeWidth={1.85} />
+                </span>
+              </div>
               {data.orders.available ? (
                 <>
-                  <strong className="admin-kpi-value admin-tabular">
+                  <strong className="adm-kpi-value admin-tabular">
                     {data.orders.completed_period}
                   </strong>
-                  <span className="admin-kpi-meta">
-                    {`${t("En")} ${period} ${t("días")} · ${data.orders.completed_all} ${t("histórico")}`}
+                  <span className="adm-kpi-meta admin-tabular">
+                    {`${t("Pendientes ahora")}: ${data.orders.pending_all} · ${t("Hoy")}: ${data.orders.pickups_today}`}
                   </span>
                 </>
               ) : (
-                <strong className="admin-kpi-value unavailable">
+                <strong className="adm-kpi-value unavailable">
                   {t("No disponible")}
                 </strong>
               )}
-            </article>
+            </Link>
 
-            <article className="admin-kpi">
-              <span className="admin-kpi-label">{t("Pedidos pendientes")}</span>
-              {data.orders.available ? (
-                <>
-                  <strong className="admin-kpi-value admin-tabular">
-                    {data.orders.pending_all}
-                  </strong>
-                  <span className="admin-kpi-meta">
-                    {`${t("Abiertos ahora")} · ${data.orders.pending_period} ${t("creados en")} ${period} ${t("días")}`}
-                  </span>
-                </>
-              ) : (
-                <strong className="admin-kpi-value unavailable">
-                  {t("No disponible")}
-                </strong>
-              )}
-            </article>
-
-            <article className="admin-kpi">
-              <span className="admin-kpi-label">{t("Cancelaciones")}</span>
-              {data.orders.available ? (
-                <>
-                  <strong className="admin-kpi-value admin-tabular">
-                    {data.orders.cancelled_period}
-                  </strong>
-                  <span className="admin-kpi-meta">
-                    {`${t("En")} ${period} ${t("días")} · ${data.orders.cancelled_all} ${t("histórico")}`}
-                  </span>
-                </>
-              ) : (
-                <strong className="admin-kpi-value unavailable">
-                  {t("No disponible")}
-                </strong>
-              )}
-            </article>
-
-            <article className="admin-kpi">
-              <span className="admin-kpi-label">{t("Recogidas previstas")}</span>
-              {data.orders.available ? (
-                <>
-                  <strong className="admin-kpi-value admin-tabular">
-                    {data.orders.pickups_next_7d}
-                  </strong>
-                  <span className="admin-kpi-meta">
-                    {`${t("Hoy")}: ${data.orders.pickups_today} · ${t("Próximos 7 días")}`}
-                  </span>
-                </>
-              ) : (
-                <strong className="admin-kpi-value unavailable">
-                  {t("No disponible")}
-                </strong>
-              )}
-            </article>
-
-            <article className="admin-kpi">
-              <span className="admin-kpi-label">{t("Productores")}</span>
+            <Link
+              to="/admin"
+              search={{ seccion: "productores" }}
+              className="adm-kpi-card"
+            >
+              <div className="adm-kpi-top">
+                <span className="adm-kpi-label">
+                  {t("Productores activos")}
+                </span>
+                <span className="adm-kpi-icon" aria-hidden="true">
+                  <Store size={17} strokeWidth={1.85} />
+                </span>
+              </div>
               {data.producers.available ? (
                 <>
-                  <strong className="admin-kpi-value admin-tabular">
+                  <strong className="adm-kpi-value admin-tabular">
                     {data.producers.active}
                   </strong>
-                  <span className="admin-kpi-meta">
-                    {`${t("Activos")} · ${data.producers.total} ${t("registrados")}`}
+                  <span className="adm-kpi-meta admin-tabular">
+                    {`${t("de")} ${data.producers.total} ${t("registrados")} · ${data.producers.inactive} ${t("pausados")}`}
                   </span>
                 </>
               ) : (
-                <strong className="admin-kpi-value unavailable">
+                <strong className="adm-kpi-value unavailable">
                   {t("No disponible")}
                 </strong>
               )}
-            </article>
+            </Link>
 
-            <article className="admin-kpi">
-              <span className="admin-kpi-label">{t("Productos")}</span>
+            <Link
+              to="/admin"
+              search={{ seccion: "productos" }}
+              className="adm-kpi-card"
+            >
+              <div className="adm-kpi-top">
+                <span className="adm-kpi-label">
+                  {t("Productos publicados")}
+                </span>
+                <span className="adm-kpi-icon" aria-hidden="true">
+                  <Package size={17} strokeWidth={1.85} />
+                </span>
+              </div>
               {data.products.available ? (
                 <>
-                  <strong className="admin-kpi-value admin-tabular">
+                  <strong className="adm-kpi-value admin-tabular">
                     {data.products.active}
                   </strong>
-                  <span className="admin-kpi-meta">
-                    {`${t("Publicados")} · ${data.products.available_in_stock} ${t("disponibles con stock")}`}
+                  <span className="adm-kpi-meta admin-tabular">
+                    {`${data.products.available_in_stock} ${t("disponibles con stock")} · ${data.products.sold_out_active} ${t("agotados")}`}
                   </span>
                 </>
               ) : (
-                <strong className="admin-kpi-value unavailable">
+                <strong className="adm-kpi-value unavailable">
                   {t("No disponible")}
                 </strong>
               )}
-            </article>
-
-            <article className="admin-kpi">
-              <span className="admin-kpi-label">{t("Solicitudes pendientes")}</span>
-              {data.applications.available ? (
-                <>
-                  <strong className="admin-kpi-value admin-tabular">
-                    {data.applications.pending}
-                  </strong>
-                  <span className="admin-kpi-meta">
-                    <Link
-                      to="/admin"
-                      search={{ seccion: "solicitudes" }}
-                      className="admin-inline-link"
-                    >
-                      {t("Revisar altas de productores")}
-                    </Link>
-                  </span>
-                </>
-              ) : (
-                <strong className="admin-kpi-value unavailable">
-                  {t("No disponible")}
-                </strong>
-              )}
-            </article>
+            </Link>
           </section>
 
-          <section
-            className="admin-panel"
-            aria-labelledby="admin-attention-title"
-          >
-            <div className="admin-section-head">
-              <div>
-                <h2 id="admin-attention-title">{t("Necesita atención")}</h2>
-                <p className="admin-chart-sub">
-                  {t("Solo se muestran categorías con elementos pendientes reales.")}
-                </p>
-              </div>
-              {attentionRows.length > 0 && (
-                <span className="admin-section-count admin-tabular">
-                  {attentionRows.length}{" "}
-                  {attentionRows.length === 1 ? t("aviso") : t("avisos")}
+          {/* Explicit separation: Producer gross sales vs UZTA commission revenue */}
+          {data.revenue.available && (
+            <section
+              className="adm-revenue-separation"
+              aria-label={t("Separación entre ventas de productores e ingresos UZTA")}
+            >
+              <div className="adm-sep-block">
+                <span className="adm-sep-icon" aria-hidden="true">
+                  <Coins size={16} />
                 </span>
+                <div className="adm-sep-copy">
+                  <strong>
+                    {`${t("Ingresos propios de UZTA (comisiones)")}: ${formatEuroCents(data.revenue.commission_cents_period)}`}
+                  </strong>
+                  <span>
+                    {data.revenue.rate_bps === 0 || !data.revenue.commercial_reviewed
+                      ? t(
+                          "Las ventas de productores pertenecen íntegramente a cada vendedor. La comisión comercial real permanece en 0 % (commercial_reviewed = false).",
+                        )
+                      : `${t("Comisión configurada")}: ${((data.revenue.rate_bps ?? 0) / 100).toFixed(2)} %`}
+                  </span>
+                </div>
+              </div>
+              <Link
+                to="/admin"
+                search={{ seccion: "finanzas" }}
+                className="admin-page-btn adm-sep-link"
+              >
+                <span>{t("Ver conciliación")}</span>
+                <ArrowRight size={14} aria-hidden="true" />
+              </Link>
+            </section>
+          )}
+
+          {/* Charts: Sales Evolution + Order Status Distribution */}
+          <section
+            className="adm-analytics-split"
+            aria-label={t("Evolución del negocio")}
+          >
+            <div className="admin-panel adm-panel-chart">
+              <RevenueEvolutionChart
+                series={data.series}
+                periodDays={period}
+                available={data.revenue.available}
+              />
+            </div>
+            <div className="admin-panel adm-panel-chart">
+              <StatusDistributionBar
+                pending={data.status_distribution.pending}
+                completed={data.status_distribution.completed}
+                cancelled={data.status_distribution.cancelled}
+                total={data.status_distribution.total}
+                periodDays={period}
+              />
+              {data.orders.available && (
+                <div className="adm-dist-footer admin-tabular">
+                  <span>{`${t("Recogidas hoy")}: ${data.orders.pickups_today}`}</span>
+                  <span>{`${t("Próx. 7 días")}: ${data.orders.pickups_next_7d}`}</span>
+                  <span>{`${t("Vencidas")}: ${data.orders.overdue_pending}`}</span>
+                </div>
               )}
             </div>
+          </section>
 
-            {attentionRows.length === 0 ? (
-              <p className="admin-all-clear">
-                {t(
-                  "No hay solicitudes pendientes, recogidas vencidas, incidencias de stock ni reseñas bajas en este periodo.",
+          {/* Daily orders stacked chart */}
+          <section className="admin-panel">
+            <OrdersEvolutionChart series={data.series} periodDays={period} />
+          </section>
+
+          {/* Split Action Center: Tareas pendientes vs Incidencias */}
+          <section className="adm-action-grid">
+            <div
+              className="admin-panel"
+              aria-labelledby="adm-tasks-title"
+            >
+              <div className="admin-section-head">
+                <div className="adm-section-title-icon">
+                  <span className="adm-head-badge neutral" aria-hidden="true">
+                    <ClipboardList size={16} />
+                  </span>
+                  <div>
+                    <h2 id="adm-tasks-title">{t("Tareas pendientes")}</h2>
+                    <p className="admin-chart-sub">
+                      {t("Seguimiento operativo habitual del equipo UZTA.")}
+                    </p>
+                  </div>
+                </div>
+                {taskRows.length > 0 && (
+                  <span className="admin-section-count admin-tabular">
+                    {`${taskRows.length} ${
+                      taskRows.length === 1 ? t("pendiente") : t("pendientes")
+                    }`}
+                  </span>
                 )}
-              </p>
-            ) : (
-              <ul className="admin-attention-list">
-                {attentionRows.map((row) => (
-                  <li key={row.key} className="admin-attention-item">
-                    <div className="admin-attention-body">
-                      <div className="admin-attention-title-row">
-                        <span className={`admin-severity ${row.severity}`}>
-                          {row.severity === "urgent"
-                            ? t("Prioridad")
-                            : row.severity === "warn"
-                              ? t("Revisar")
-                              : t("Aviso")}
-                        </span>
-                        <strong>{row.title}</strong>
+              </div>
+
+              {taskRows.length === 0 ? (
+                <p className="admin-all-clear">
+                  {t(
+                    "No hay solicitudes pendientes ni recogidas vencidas que requieran acción ahora mismo.",
+                  )}
+                </p>
+              ) : (
+                <ul className="admin-attention-list">
+                  {taskRows.map((row) => (
+                    <li key={row.key} className="admin-attention-item">
+                      <div className="admin-attention-body">
+                        <div className="admin-attention-title-row">
+                          <span className={`admin-severity ${row.severity}`}>
+                            {row.severity === "urgent"
+                              ? t("Prioridad")
+                              : row.severity === "warn"
+                                ? t("Revisar")
+                                : t("Aviso")}
+                          </span>
+                          <span aria-hidden="true" className="adm-meta-sep">
+                            ·
+                          </span>
+                          <strong>{row.title}</strong>
+                        </div>
+                        <p className="admin-attention-detail">{row.detail}</p>
+                        {row.samples && row.samples.length > 0 && (
+                          <ul className="admin-attention-samples">
+                            {row.samples.map((line) => (
+                              <li key={line}>{line}</li>
+                            ))}
+                          </ul>
+                        )}
                       </div>
-                      <p className="admin-attention-detail">{row.detail}</p>
-                      {row.samples && row.samples.length > 0 && (
-                        <ul className="admin-attention-samples">
-                          {row.samples.map((line) => (
-                            <li key={line}>{line}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                    <div className="admin-attention-action">
-                      {row.linkTo ? (
+                      <div className="admin-attention-action">
                         <Link
                           to="/admin"
                           search={{ seccion: row.linkTo }}
@@ -513,64 +681,117 @@ export function AdminOverviewPanel() {
                           <span>{row.linkLabel}</span>
                           <ArrowRight size={14} aria-hidden="true" />
                         </Link>
-                      ) : (
-                        <span className="admin-pending-note">
-                          {row.pendingNote}
-                        </span>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <section
-            className="admin-charts-grid"
-            aria-label={t("Evolución del negocio")}
-          >
-            <div className="admin-panel">
-              <OrdersEvolutionChart series={data.series} periodDays={period} />
-            </div>
-            <div className="admin-panel">
-              <RevenueEvolutionChart
-                series={data.series}
-                periodDays={period}
-                available={data.revenue.available}
-              />
-            </div>
-          </section>
-
-          <section className="admin-lower-grid">
-            <div className="admin-panel">
-              <StatusDistributionBar
-                pending={data.status_distribution.pending}
-                completed={data.status_distribution.completed}
-                cancelled={data.status_distribution.cancelled}
-                total={data.status_distribution.total}
-                periodDays={period}
-              />
-              {data.revenue.available && (
-                <p className="admin-commission-note">
-                  {data.revenue.rate_bps === 0
-                    ? t(
-                        "Comisión comercial real actualmente en 0 %. Sin cobros ni facturación activos.",
-                      )
-                    : `${t("Comisión configurada")}: ${((data.revenue.rate_bps ?? 0) / 100).toFixed(2)} %`}
-                </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
 
-            <div className="admin-panel" aria-labelledby="admin-business-activity">
+            <div
+              className="admin-panel"
+              aria-labelledby="adm-incidents-title"
+            >
+              <div className="admin-section-head">
+                <div className="adm-section-title-icon">
+                  <span
+                    className={
+                      incidentRows.length > 0
+                        ? "adm-head-badge warn"
+                        : "adm-head-badge forest"
+                    }
+                    aria-hidden="true"
+                  >
+                    <AlertTriangle size={16} />
+                  </span>
+                  <div>
+                    <h2 id="adm-incidents-title">
+                      {t("Incidencias que requieren atención")}
+                    </h2>
+                    <p className="admin-chart-sub">
+                      {t("Stock excedente, productores pausados y reseñas bajas.")}
+                    </p>
+                  </div>
+                </div>
+                {incidentRows.length > 0 && (
+                  <span className="admin-section-count admin-tabular">
+                    {`${incidentRows.length} ${
+                      incidentRows.length === 1 ? t("aviso") : t("avisos")
+                    }`}
+                  </span>
+                )}
+              </div>
+
+              {incidentRows.length === 0 ? (
+                <p className="admin-all-clear">
+                  {t(
+                    "No hay incidencias de stock ni reseñas bajas sin atender en este periodo.",
+                  )}
+                </p>
+              ) : (
+                <ul className="admin-attention-list">
+                  {incidentRows.map((row) => (
+                    <li key={row.key} className="admin-attention-item">
+                      <div className="admin-attention-body">
+                        <div className="admin-attention-title-row">
+                          <span className={`admin-severity ${row.severity}`}>
+                            {row.severity === "urgent"
+                              ? t("Prioridad")
+                              : t("Revisar")}
+                          </span>
+                          <span aria-hidden="true" className="adm-meta-sep">
+                            ·
+                          </span>
+                          <strong>{row.title}</strong>
+                        </div>
+                        <p className="admin-attention-detail">{row.detail}</p>
+                        {row.samples && row.samples.length > 0 && (
+                          <ul className="admin-attention-samples">
+                            {row.samples.map((line) => (
+                              <li key={line}>{line}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      <div className="admin-attention-action">
+                        <Link
+                          to="/admin"
+                          search={{ seccion: row.linkTo }}
+                          className="admin-page-btn admin-action-link"
+                        >
+                          <span>{row.linkLabel}</span>
+                          <ArrowRight size={14} aria-hidden="true" />
+                        </Link>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </section>
+
+          {/* Recent commercial activity + Quick links */}
+          <section className="adm-lower-exec-grid">
+            <div
+              className="admin-panel"
+              aria-labelledby="admin-business-activity"
+            >
               <div className="admin-section-head">
                 <div>
                   <h2 id="admin-business-activity">
-                    {t("Actividad reciente")}
+                    {t("Actividad comercial reciente")}
                   </h2>
                   <p className="admin-chart-sub">
-                    {t("Últimos movimientos comerciales de UZTA.")}
+                    {t("Últimos movimientos comerciales reales de UZTA.")}
                   </p>
                 </div>
+                <Link
+                  to="/admin"
+                  search={{ seccion: "actividad" }}
+                  className="admin-inline-link adm-small-link"
+                >
+                  {t("Ver toda la actividad")}
+                </Link>
               </div>
 
               {data.recent_activity.length === 0 ? (
@@ -579,49 +800,97 @@ export function AdminOverviewPanel() {
                 </p>
               ) : (
                 <ul className="admin-activity-feed">
-                  {data.recent_activity.map((item) => (
-                    <li
-                      key={`${item.kind}-${item.entity_id}`}
-                      className="admin-activity-row"
-                    >
-                      <div className="admin-activity-main">
-                        <span className="admin-activity-kind">
-                          {t(activityLabels[item.kind])}
-                        </span>
-                        <strong>{item.title || formatShortId(item.entity_id)}</strong>
-                        {(item.subtitle ||
-                          item.amount_cents !== null ||
-                          item.rating !== null) && (
-                          <span className="admin-activity-meta">
-                            {[
-                              item.subtitle,
-                              item.amount_cents !== null
-                                ? formatEuroCents(item.amount_cents)
-                                : "",
-                              item.rating !== null
-                                ? `${item.rating}/5`
-                                : "",
-                              item.status,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </span>
-                        )}
-                      </div>
-                      <time
-                        dateTime={item.occurred_at}
-                        className="admin-activity-time admin-tabular"
+                  {data.recent_activity.map((item) => {
+                    const meta = activityMeta[item.kind];
+                    const Icon = meta.icon;
+                    return (
+                      <li
+                        key={`${item.kind}-${item.entity_id}`}
+                        className="admin-activity-row"
                       >
-                        {formatDateTime(item.occurred_at)}
-                      </time>
-                    </li>
-                  ))}
+                        <span
+                          className={`adm-timeline-icon sm ${meta.tone}`}
+                          aria-hidden="true"
+                        >
+                          <Icon size={14} strokeWidth={1.9} />
+                        </span>
+                        <div className="admin-activity-main">
+                          <span className="admin-activity-kind">
+                            {t(meta.label)}
+                          </span>
+                          <strong>
+                            {item.title || formatShortId(item.entity_id)}
+                          </strong>
+                          {(item.subtitle ||
+                            item.amount_cents !== null ||
+                            item.rating !== null) && (
+                            <span className="admin-activity-meta">
+                              {[
+                                item.subtitle,
+                                item.amount_cents !== null
+                                  ? formatEuroCents(item.amount_cents)
+                                  : "",
+                                item.rating !== null ? `${item.rating}/5` : "",
+                                item.status,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          )}
+                        </div>
+                        <time
+                          dateTime={item.occurred_at}
+                          className="admin-activity-time admin-tabular"
+                        >
+                          {formatDateTime(item.occurred_at)}
+                        </time>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
+
+            <div
+              className="adm-quick-section"
+              aria-labelledby="adm-quick-title"
+            >
+              <h2 id="adm-quick-title" className="adm-quick-heading">
+                {t("Accesos rápidos")}
+              </h2>
+              <div className="adm-quick-grid adm-quick-stack">
+                {quickLinks.map(
+                  ({ key, seccion, title, description, icon: Icon }) => (
+                    <Link
+                      key={key}
+                      to="/admin"
+                      search={{ seccion }}
+                      className="adm-quick-card"
+                    >
+                      <span className="adm-quick-icon" aria-hidden="true">
+                        <Icon size={18} strokeWidth={1.8} />
+                      </span>
+                      <span className="adm-quick-body">
+                        <strong>{t(title)}</strong>
+                        <span>{t(description)}</span>
+                      </span>
+                      <ArrowRight
+                        size={16}
+                        className="adm-quick-arrow"
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  ),
+                )}
+              </div>
+            </div>
           </section>
+
+          <p className="adm-footnote admin-tabular">
+            {`${t("Periodo UTC")}: ${data.period_start} — ${data.period_end} · ${t("Actualizado")} ${formatDateTime(data.generated_at)}`}
+          </p>
         </>
       )}
-    </>
+    </div>
   );
 }

@@ -95,7 +95,7 @@ export function OrdersEvolutionChart({
                       y1={y}
                       x2={width - padRight}
                       y2={y}
-                      stroke="#ece5d8"
+                      stroke="#e6e2da"
                       strokeWidth="1"
                     />
                     <text
@@ -148,7 +148,7 @@ export function OrdersEvolutionChart({
                       y={padTop}
                       width={step}
                       height={plotH}
-                      fill={isSelected ? "rgba(61, 88, 45, 0.08)" : "transparent"}
+                      fill={isSelected ? "rgba(23, 63, 50, 0.08)" : "transparent"}
                     />
                     {hCompleted > 0 && (
                       <rect
@@ -156,8 +156,8 @@ export function OrdersEvolutionChart({
                         y={yCompleted}
                         width={barW}
                         height={hCompleted}
-                        rx={1.5}
-                        fill="#1e3b2a"
+                        rx={2}
+                        fill="#173F32"
                       />
                     )}
                     {hPending > 0 && (
@@ -166,8 +166,8 @@ export function OrdersEvolutionChart({
                         y={yPending}
                         width={barW}
                         height={hPending}
-                        rx={1.5}
-                        fill="#7f9660"
+                        rx={2}
+                        fill="#b8a992"
                       />
                     )}
                     {hCancelled > 0 && (
@@ -176,8 +176,8 @@ export function OrdersEvolutionChart({
                         y={yCancelled}
                         width={barW}
                         height={hCancelled}
-                        rx={1.5}
-                        fill="#b85d4b"
+                        rx={2}
+                        fill="#a63a3a"
                       />
                     )}
                   </g>
@@ -304,7 +304,7 @@ export function RevenueEvolutionChart({
                       y1={y}
                       x2={width - padRight}
                       y2={y}
-                      stroke="#ece5d8"
+                      stroke="#e6e2da"
                       strokeWidth="1"
                     />
                     <text
@@ -320,14 +320,14 @@ export function RevenueEvolutionChart({
               })}
 
               {areaPath && (
-                <path d={areaPath} fill="rgba(61, 88, 45, 0.12)" />
+                <path d={areaPath} fill="rgba(23, 63, 50, 0.1)" />
               )}
               {linePath && (
                 <path
                   d={linePath}
                   fill="none"
-                  stroke="#3d582d"
-                  strokeWidth="2"
+                  stroke="#173F32"
+                  strokeWidth="2.25"
                   strokeLinejoin="round"
                   strokeLinecap="round"
                 />
@@ -361,14 +361,14 @@ export function RevenueEvolutionChart({
                       y={padTop}
                       width={step}
                       height={plotH}
-                      fill={isSelected ? "rgba(61, 88, 45, 0.08)" : "transparent"}
+                      fill={isSelected ? "rgba(23, 63, 50, 0.08)" : "transparent"}
                     />
                     {(pt.gross_cents > 0 || isSelected) && (
                       <circle
                         cx={x}
                         cy={y}
                         r={isSelected ? 4.5 : 3}
-                        fill="#1e3b2a"
+                        fill="#173F32"
                       />
                     )}
                   </g>
@@ -427,9 +427,9 @@ export function StatusDistributionBar({
 }) {
   useLanguage();
   const rows = [
-    { key: "completed", label: "Completado", value: completed, color: "#1e3b2a" },
-    { key: "pending", label: "Pendiente", value: pending, color: "#7f9660" },
-    { key: "cancelled", label: "Cancelado", value: cancelled, color: "#b85d4b" },
+    { key: "completed", label: "Completado", value: completed, color: "#173F32" },
+    { key: "pending", label: "Pendiente", value: pending, color: "#b8a992" },
+    { key: "cancelled", label: "Cancelado", value: cancelled, color: "#a63a3a" },
   ];
 
   return (

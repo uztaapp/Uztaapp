@@ -1,4 +1,5 @@
 import type { NavigationSection } from "./navigation-origin";
+import { useScopedPath } from "./demo-base-path";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { t, useLanguage } from "../lib/language";
@@ -17,6 +18,7 @@ export function BackLink({
   compact?: boolean;
 }) {
   useLanguage();
+  const scoped = useScopedPath();
   const backLabel =
     label ??
     (to === "/"
@@ -26,7 +28,7 @@ export function BackLink({
         : "Volver");
   return (
     <Link
-      to={to}
+      to={scoped(to) as NavigationSection}
       search={to === "/perfil" ? { apartado: section } : {}}
       className={`uzta-back${compact ? " uzta-back--compact" : ""}`}
       aria-label={t(backLabel)}

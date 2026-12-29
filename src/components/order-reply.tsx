@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { t, useLanguage } from "../lib/language";
+import { useDemoOrderReplies } from "../demo/demo-reviews-context";
 
 const SEEN_REPLY_PREFIX = "uzta.seenReply.v1:";
 
@@ -44,6 +45,7 @@ export function OrderReply({
   userId?: string | null;
 }) {
   useLanguage();
+  const demoReplies = useDemoOrderReplies();
   const [reply, setReply] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [writing, setWriting] = useState(false);
@@ -54,6 +56,13 @@ export function OrderReply({
   const lockedRef = useRef(false);
 
   useEffect(() => {
+    if (demoReplies !== null) {
+      setReply(demoReplies[orderId] ?? "");
+      setNotice("");
+      setError("");
+      setIsNewReply(false);
+      return;
+    }
     let active = true;
     setNotice("");
     setError("");
@@ -75,10 +84,16 @@ export function OrderReply({
     return () => {
       active = false;
     };
-  }, [orderId, canReply, userId]);
+  }, [orderId, canReply, userId, demoReplies]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (demoReplies !== null) {
+      setNotice(
+        "Las respuestas del productor no se consultan ni envían a Supabase en el entorno de demostración.",
+      );
+      return;
+    }
     const body = draft.trim();
     if (!canReply || lockedRef.current || saving || !body || reply !== "") return;
     lockedRef.current = true;

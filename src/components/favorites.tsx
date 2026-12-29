@@ -11,6 +11,7 @@ import { Access } from "./access";
 import { t, useLanguage } from "../lib/language";
 import { useOffline } from "../lib/connection";
 import config from "../../config/uzta-cloud.public.json";
+import { useScopedPath } from "./demo-base-path";
 import "./favorites.css";
 export function FavoriteButton({
   id,
@@ -87,6 +88,7 @@ export function FavoriteButton({
 }
 export function MyFavorites() {
   useLanguage();
+  const scoped = useScopedPath();
   const { data, mode, busy, storageError, retryLoad } = useUzta();
   const offline = useOffline();
   const [tab, setTab] = useState("products");
@@ -117,7 +119,7 @@ export function MyFavorites() {
         {mode === "cloud" && offline ? (
           <div className="empty">
             <p>{t("No se pudieron cargar los favoritos.")}</p>
-            <Link className="text-button" to="/explorar">
+            <Link className="text-button" to={scoped("/explorar") as "/explorar"}>
               {t("Explorar productores")}
             </Link>
           </div>
@@ -135,11 +137,11 @@ export function MyFavorites() {
           <div className="empty">
             <p>{t("Todavía no tienes favoritos.")}</p>
             {tab === "products" ? (
-              <Link className="text-button" to="/">
+              <Link className="text-button" to={scoped("/") as "/"}>
                 {t("Ver productos")}
               </Link>
             ) : (
-              <Link className="text-button" to="/explorar">
+              <Link className="text-button" to={scoped("/explorar") as "/explorar"}>
                 {t("Explorar productores")}
               </Link>
             )}
@@ -176,7 +178,7 @@ export function MyFavorites() {
               <div>
                 {available ? (
                   <Link
-                    to="/productor"
+                    to={scoped("/productor") as "/productor"}
                     search={{ tienda: farm!.id }}
                     lang={lang}
                   >

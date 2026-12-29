@@ -26,10 +26,21 @@ import { QuantityStepper } from "../components/quantity-stepper";
 import "./inicio.css";
 import { t, currentLanguage, useLanguage } from "../lib/language";
 import { sellCopy } from "../lib/sell-copy";
-import { useState } from "react";
+import { useState, type WheelEvent as ReactWheelEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { MapPin, ChevronDown, Search, Store, ArrowRight } from "lucide-react";
+import {
+  MapPin,
+  ChevronDown,
+  ChevronRight,
+  Search,
+  Store,
+  ArrowRight,
+  List,
+  LayoutGrid,
+} from "lucide-react";
 import { Photo, euro, useDemo } from "../design";
+import { useBasePath, useScopedPath } from "../components/demo-base-path";
+import { categories } from "../lib/local-model";
 import { distanceLabel } from "../lib/nearby";
 function searchable(value: string) {
   return value
@@ -40,17 +51,58 @@ function searchable(value: string) {
     .trim();
 }
 
+type HomeProductView = "list" | "categories";
+
+function homeViewStorageKey(basePath: string) {
+  return basePath === "/demo" ? "uzta.demo-home-view.v1" : "uzta.home-view.v1";
+}
+
+function readHomeView(basePath: string): HomeProductView {
+  try {
+    const raw = window.sessionStorage.getItem(homeViewStorageKey(basePath));
+    return raw === "categories" ? "categories" : "list";
+  } catch {
+    return "list";
+  }
+}
+
+function saveHomeView(basePath: string, view: HomeProductView) {
+  try {
+    window.sessionStorage.setItem(homeViewStorageKey(basePath), view);
+  } catch {
+    // Ignore storage quota or private-mode errors.
+  }
+}
+
+function handleCarouselWheel(event: ReactWheelEvent<HTMLDivElement>) {
+  const el = event.currentTarget;
+  if (el.scrollWidth <= el.clientWidth) return;
+  if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+    el.scrollLeft += event.deltaY;
+    event.preventDefault();
+  }
+}
+
 export function Inicio() {
   useLanguage();
   usePageMeta({ title: t("Inicio") });
+  const basePath = useBasePath();
   const [locationOpen, setLocationOpen] = useState(false);
   const [localityInput, setLocalityInput] = useState("");
   const [radius, setRadius] = useState(0);
   const [query, setQuery] = useState("");
+  const [productView, setProductView] = useState<HomeProductView>(() =>
+    readHomeView(basePath),
+  );
   const terms = searchable(query).split(" ").filter(Boolean);
   const offline = useOffline();
   const { data, run, mode, busy, storageError } = useDemo();
+  const scoped = useScopedPath();
   const buyerLocation = useBuyerLocation(!busy);
+  const changeProductView = (next: HomeProductView) => {
+    setProductView(next);
+    saveHomeView(basePath, next);
+  };
   const center = buyerLocation.point;
   const manualLocality =
     buyerLocation.source === "manual" ? buyerLocation.locality : "";
@@ -128,6 +180,28 @@ export function Inicio() {
 
   const loadingProducts =
     mode !== "demo" && !storageError && busy && !data.products.length;
+  const categoryGroups =
+    productView === "categories"
+      ? categories
+          .map((category) => ({
+            category,
+            items: visible.filter(({ product, farm, available }) => {
+              if (!available || product.category !== category) return false;
+              if (!terms.length) return true;
+              const index = searchable(
+                [
+                  product.name,
+                  farm.name,
+                  farm.location,
+                  product.category,
+                  t(product.category),
+                ].join(" "),
+              );
+              return terms.every((term) => index.includes(term));
+            }),
+          }))
+          .filter((group) => group.items.length > 0)
+      : [];
   return (
     <div className="uzta-home">
       <HomeHeader
@@ -262,11 +336,16 @@ export function Inicio() {
                   : farm.distance;
                 return (
                   <article className="home-producer-card" key={farm.id}>
-                    <Link to="/productor" search={{ tienda: farm.id }}>
+                    <Link
+                      to={scoped("/productor") as "/productor"}
+                      search={{ tienda: farm.id }}
+                    >
                       <div className="home-producer-image">
                         {farm.cover ||
                         farm.coverUrl ||
-                        (mode === "demo" && farm.id === "urki") ? (
+                        (mode === "demo" &&
+                          (farm.id === "urki" ||
+                            farm.id.startsWith("demo-farm-"))) ? (
                           <StoreCover
                             priority={index < 2}
                             farm={farm}
@@ -320,7 +399,31 @@ export function Inicio() {
       </section>
 
       <section className="home-search" aria-labelledby="home-products-title">
-        <h2 id="home-products-title">{t("Busca en sus granjas")}</h2>
+        <div className="home-products-header">
+          <h2 id="home-products-title">{t("Busca en sus granjas")}</h2>
+          <div
+            className="home-view-switch"
+            role="group"
+            aria-label={t("Vista de productos")}
+          >
+            <button
+              type="button"
+              aria-pressed={productView === "list"}
+              onClick={() => changeProductView("list")}
+            >
+              <List size={15} aria-hidden="true" />
+              <span>{t("Lista")}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={productView === "categories"}
+              onClick={() => changeProductView("categories")}
+            >
+              <LayoutGrid size={15} aria-hidden="true" />
+              <span>{t("Categorías")}</span>
+            </button>
+          </div>
+        </div>
         <label className="home-search-field">
           <Search size={18} aria-hidden="true" />
           <input
@@ -332,7 +435,109 @@ export function Inicio() {
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
-        <div className="home-results" aria-busy={loadingProducts}>
+        {productView === "categories" && !loadingProducts ? (
+          <div className="home-cat-sections">
+            {categoryGroups.map(({ category, items }) => (
+              <section
+                className="home-cat-section"
+                key={category}
+                aria-labelledby={`home-cat-${category}`}
+              >
+                <div className="home-cat-heading">
+                  <h3 id={`home-cat-${category}`}>{t(category)}</h3>
+                  <Link
+                    className="home-cat-more"
+                    to={scoped("/explorar") as "/explorar"}
+                    search={{ categoria: category }}
+                  >
+                    <span>{t("Ver todos")}</span>
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </Link>
+                </div>
+                <div
+                  className="home-cat-row"
+                  onWheel={handleCarouselWheel}
+                  aria-label={t(category)}
+                >
+                  {items.map(({ product, farm }, photoIndex) => (
+                    <ProductName
+                      key={product.id}
+                      {...product}
+                      enabled={mode !== "demo" && !offline}
+                    >
+                      {(name, lang) => (
+                        <article className="home-cat-card">
+                          <div className="home-cat-media">
+                            <Link
+                              className="home-cat-photo"
+                              to={scoped("/productor") as "/productor"}
+                              search={{ tienda: farm.id, producto: product.id }}
+                              aria-label={t("Ver {product} de {producer}", {
+                                product: name,
+                                producer: farm.name,
+                              })}
+                            >
+                              <Photo
+                                priority={photoIndex < 3}
+                                src={
+                                  product.photo === undefined
+                                    ? product.photoUrl
+                                    : product.photo
+                                }
+                                crop={
+                                  product.photo === null
+                                    ? [0, 0, 0, 0]
+                                    : product.crop
+                                }
+                                label={name}
+                              />
+                            </Link>
+                            <FavoriteButton
+                              id={product.id}
+                              name={name}
+                              className="home-cat-favorite"
+                            />
+                          </div>
+                          <div className="home-cat-body">
+                            <h4>
+                              <Link
+                                to={scoped("/productor") as "/productor"}
+                                search={{ tienda: farm.id, producto: product.id }}
+                                lang={lang}
+                              >
+                                {name}
+                              </Link>
+                            </h4>
+                            <Link
+                              className="home-cat-producer"
+                              to={scoped("/productor") as "/productor"}
+                              search={{ tienda: farm.id }}
+                            >
+                              <OriginalText
+                                text={farm.name}
+                                language={farm.nameLanguage}
+                              />
+                            </Link>
+                            <p className="home-cat-price">
+                              {euro(product.priceCents)}{" "}
+                              <span>/ {t(product.unit)}</span>
+                            </p>
+                          </div>
+                        </article>
+                      )}
+                    </ProductName>
+                  ))}
+                </div>
+              </section>
+            ))}
+            {categoryGroups.length === 0 && !storageError && visible.length > 0 && (
+              <p className="home-no-matches" role="status">
+                {t("No hay productos que coincidan con tu búsqueda.")}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="home-results" aria-busy={loadingProducts}>
           {loadingProducts
             ? [0, 1, 2].map((index) => (
                 <div
@@ -370,7 +575,7 @@ export function Inicio() {
                       <article className="home-result">
                         <Link
                           className="home-result-photo"
-                          to="/productor"
+                          to={scoped("/productor") as "/productor"}
                           search={{ tienda: farm.id, producto: product.id }}
                           aria-label={t("Ver {product} de {producer}", {
                             product: name,
@@ -395,14 +600,17 @@ export function Inicio() {
                         <div className="home-result-copy">
                           <h3>
                             <Link
-                              to="/productor"
+                              to={scoped("/productor") as "/productor"}
                               search={{ tienda: farm.id, producto: product.id }}
                               lang={lang}
                             >
                               {name}
                             </Link>
                           </h3>
-                          <Link to="/productor" search={{ tienda: farm.id }}>
+                          <Link
+                            to={scoped("/productor") as "/productor"}
+                            search={{ tienda: farm.id }}
+                          >
                             <OriginalText
                               text={farm.name}
                               language={farm.nameLanguage}
@@ -470,7 +678,9 @@ export function Inicio() {
                 </ProductName>
               ))}
         </div>
-        {terms.length > 0 &&
+        )}
+        {productView === "list" &&
+          terms.length > 0 &&
           visible.length > 0 &&
           !loadingProducts &&
           !storageError && (
@@ -487,12 +697,15 @@ export function Inicio() {
             </p>
             {!busy && (
               <>
-                <Link className="text-button" to="/explorar">
+                <Link
+                  className="text-button"
+                  to={scoped("/explorar") as "/explorar"}
+                >
                   {t("Explorar productores")}
                 </Link>
                 <Link
                   className="text-button"
-                  to="/perfil"
+                  to={scoped("/perfil") as "/perfil"}
                   search={{ apartado: "productos" }}
                 >
                   {t("Publicar productos")}

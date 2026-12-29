@@ -141,7 +141,7 @@ function MiniSalesChart({
                   y={padT}
                   width={step}
                   height={plotH}
-                  fill={selected === i ? "rgba(61, 88, 45, 0.08)" : "transparent"}
+                  fill={selected === i ? "rgba(23, 63, 50, 0.08)" : "transparent"}
                 />
                 {h > 0 && (
                   <rect
@@ -149,8 +149,8 @@ function MiniSalesChart({
                     y={y}
                     width={barW}
                     height={h}
-                    rx={1.5}
-                    fill="#3d582d"
+                    rx={2}
+                    fill="#173F32"
                   />
                 )}
               </g>

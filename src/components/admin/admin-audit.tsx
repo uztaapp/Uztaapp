@@ -116,7 +116,7 @@ export function AdminAuditPanel() {
     <>
       <header className="admin-header">
         <div>
-          <h1>{t("Actividad administrativa")}</h1>
+          <h1>{t("Auditoría administrativa")}</h1>
           <p>
             {t(
               "Registro append-only guardado en PostgreSQL. Solo lectura; máximo 100 registros por petición.",

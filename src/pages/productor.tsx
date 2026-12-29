@@ -37,6 +37,7 @@ import {
   Leaf,
 } from "lucide-react";
 import { Modal, Photo, euro, useDemo } from "../design";
+import { useScopedPath } from "../components/demo-base-path";
 import {
   futureSlot,
   hasVerifiedPrice,
@@ -56,14 +57,13 @@ export function Productor() {
     tienda?: string;
     producto?: string;
   };
+  const fallbackFarmId =
+    mode === "demo" &&
+    data.farms.some((f) => f.catalogVisible !== false && f.id === "urki")
+      ? "urki"
+      : data.farms.find((f) => f.catalogVisible !== false)?.id;
   const farm = data.farms.find(
-    (f) =>
-      f.catalogVisible !== false &&
-      f.id ===
-        (search.tienda ??
-          (mode === "demo"
-            ? "urki"
-            : data.farms.find((f) => f.catalogVisible !== false)?.id)),
+    (f) => f.catalogVisible !== false && f.id === (search.tienda ?? fallbackFarmId),
   );
   const title =
     farm?.name ??
@@ -111,6 +111,7 @@ function ProducerProfile({
 }) {
   const [tab, setTab] = useState("Productos");
   const navigate = useNavigate();
+  const scoped = useScopedPath();
   const { data, run, mode, busy, storageError } = useDemo();
   const offline = useOffline();
   const buyerLocation = useBuyerLocation();
@@ -159,7 +160,7 @@ function ProducerProfile({
     .toLocaleUpperCase();
   function closeSheet() {
     void navigate({
-      to: "/productor",
+      to: scoped("/productor") as "/productor",
       search: { tienda: farm.id },
       replace: true,
     });
@@ -310,7 +311,7 @@ function ProducerProfile({
                       <article>
                         <Link
                           className="producer-product-open"
-                          to="/productor"
+                          to={scoped("/productor") as "/productor"}
                           search={{ tienda: farm.id, producto: product.id }}
                           aria-label={t("Ver ficha de {name}", { name })}
                         >
@@ -459,7 +460,7 @@ function ProducerProfile({
         </div>
         <Link
           className="primary action-link"
-          to="/cesta"
+          to={scoped("/cesta") as "/cesta"}
           aria-label={t("Ver cesta")}
         >
           {t("Ver cesta")} · {totalLabel}

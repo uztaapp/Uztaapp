@@ -1,7 +1,8 @@
 import { Link, useSearch } from "@tanstack/react-router";
-import { AlertCircle, ShieldAlert } from "lucide-react";
+import { AlertCircle, Lock, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import config from "../../config/uzta-cloud.public.json";
+import { AdminActivityPanel } from "../components/admin/admin-activity";
 import { AdminAuditPanel } from "../components/admin/admin-audit";
 import { AdminCustomersPanel } from "../components/admin/admin-customers";
 import { AdminFinancePanel } from "../components/admin/admin-finance";
@@ -11,13 +12,14 @@ import { AdminOverviewPanel } from "../components/admin/admin-overview";
 import { AdminPickupsPanel } from "../components/admin/admin-pickups";
 import { AdminProducersPanel } from "../components/admin/admin-producers";
 import { AdminProductsPanel } from "../components/admin/admin-products";
+import { AdminReportsPanel } from "../components/admin/admin-reports";
 import { AdminReviewsPanel } from "../components/admin/admin-reviews";
 import { AdminSettingsPanel } from "../components/admin/admin-settings";
 import { AdminShell } from "../components/admin/admin-shell";
 import { ProducerRequestsAdmin } from "../components/producer-application";
 import { SkeletonLines } from "../components/route-loading";
 import { useDemo } from "../design";
-import { parseAdminSection, verifyAdminAccess } from "../lib/admin";
+import { parseAdminSection, verifyAdminAccess, type AdminSection } from "../lib/admin";
 import { t, useLanguage } from "../lib/language";
 import { usePageMeta } from "../lib/page-meta";
 import "./admin.css";
@@ -88,10 +90,46 @@ function ReviewsSubnav({ active }: { active: "resenas" | "incidencias" }) {
   );
 }
 
-export function Admin() {
+function SettingsSubnav({ active }: { active: "configuracion" | "auditoria" }) {
+  useLanguage();
+  return (
+    <div
+      className="admin-subnav"
+      role="navigation"
+      aria-label={t("Vistas de sistema")}
+    >
+      <Link
+        to="/admin"
+        search={{ seccion: "configuracion" }}
+        className={
+          active === "configuracion"
+            ? "admin-subnav-link active"
+            : "admin-subnav-link"
+        }
+        aria-current={active === "configuracion" ? "page" : undefined}
+      >
+        {t("Configuración")}
+      </Link>
+      <Link
+        to="/admin"
+        search={{ seccion: "auditoria" }}
+        className={
+          active === "auditoria"
+            ? "admin-subnav-link active"
+            : "admin-subnav-link"
+        }
+        aria-current={active === "auditoria" ? "page" : undefined}
+      >
+        {t("Auditoría")}
+      </Link>
+    </div>
+  );
+}
+
+export function Admin({ defaultSection }: { defaultSection?: AdminSection } = {}) {
   useLanguage();
   usePageMeta({ title: t("Administración"), noindex: true });
-  const { mode, data, busy, userId } = useDemo();
+  const { mode, data, busy, userId, signOut } = useDemo();
   const search = useSearch({ strict: false }) as {
     seccion?: string;
     productor?: string;
@@ -99,7 +137,9 @@ export function Admin() {
     pedido?: string;
     cliente?: string;
   };
-  const section = parseAdminSection(search.seccion);
+  const section = search.seccion
+    ? parseAdminSection(search.seccion)
+    : defaultSection ?? "inicio";
   const [access, setAccess] = useState<AccessState>("checking");
 
   useEffect(() => {
@@ -124,40 +164,72 @@ export function Admin() {
 
   if (busy || (mode === "cloud" && data.sessionActive && access === "checking")) {
     return (
-      <div className="admin-guard-panel" role="status">
-        <h1>{t("Administración")}</h1>
-        <SkeletonLines />
+      <div className="admin-workspace admin-guard-screen">
+        <div className="admin-guard-panel" role="status">
+          <div className="adm-guard-brand">
+            <img
+              src="/brand/logo-wordmark.png"
+              alt="UZTA"
+              width={88}
+              height={28}
+              className="adm-brand-logo"
+            />
+            <span className="adm-private-badge">
+              <Lock size={11} aria-hidden="true" />
+              <span>{t("Entorno privado")}</span>
+            </span>
+          </div>
+          <h1>{t("CENTRO DE ADMINISTRACIÓN")}</h1>
+          <SkeletonLines />
+        </div>
       </div>
     );
   }
 
   if (mode !== "cloud" || !data.sessionActive || access !== "allowed") {
     return (
-      <section className="admin-guard-panel" role="alert">
-        <div className="admin-guard-title">
-          <ShieldAlert size={22} aria-hidden="true" />
-          <h1>{t("Acceso restringido")}</h1>
-        </div>
-        <p>
-          {t(
-            "Este panel requiere una sesión autenticada con permisos de administración verificados en la base de datos.",
-          )}
-        </p>
-        <div className="admin-filter-actions">
-          <Link className="primary" to="/perfil">
-            {t("Ir a mi perfil")}
-          </Link>
-          <Link className="admin-page-btn" to="/">
-            {t("Volver al inicio")}
-          </Link>
-        </div>
-      </section>
+      <div className="admin-workspace admin-guard-screen">
+        <section className="admin-guard-panel" role="alert">
+          <div className="adm-guard-brand">
+            <img
+              src="/brand/logo-wordmark.png"
+              alt="UZTA"
+              width={88}
+              height={28}
+              className="adm-brand-logo"
+            />
+            <span className="adm-private-badge">
+              <Lock size={11} aria-hidden="true" />
+              <span>{t("Entorno privado")}</span>
+            </span>
+          </div>
+          <div className="admin-guard-title">
+            <ShieldAlert size={22} aria-hidden="true" />
+            <h1>{t("Acceso restringido")}</h1>
+          </div>
+          <p>
+            {t(
+              "Este panel requiere una sesión autenticada con permisos de administración verificados en la base de datos.",
+            )}
+          </p>
+          <div className="admin-filter-actions">
+            <Link className="primary" to="/perfil">
+              {t("Ir a mi perfil")}
+            </Link>
+            <Link className="admin-page-btn" to="/">
+              {t("Volver al inicio")}
+            </Link>
+          </div>
+        </section>
+      </div>
     );
   }
 
   return (
-    <AdminShell section={section}>
-      {section === "productores" ? (
+    <AdminShell section={section} onSignOut={() => void signOut()}>
+      {section === "actividad" ? (
+        <AdminActivityPanel />
+      ) : section === "productores" ? (
         <>
           <ProducersSubnav active="productores" />
           <AdminProducersPanel initialProducerId={search.productor ?? null} />
@@ -203,6 +275,8 @@ export function Admin() {
         <AdminCustomersPanel initialCustomerId={search.cliente ?? null} />
       ) : section === "finanzas" ? (
         <AdminFinancePanel />
+      ) : section === "informes" ? (
+        <AdminReportsPanel />
       ) : section === "resenas" ? (
         <>
           <ReviewsSubnav active="resenas" />
@@ -214,9 +288,15 @@ export function Admin() {
           <AdminIncidentsPanel />
         </>
       ) : section === "configuracion" ? (
-        <AdminSettingsPanel />
-      ) : section === "actividad" ? (
-        <AdminAuditPanel />
+        <>
+          <SettingsSubnav active="configuracion" />
+          <AdminSettingsPanel />
+        </>
+      ) : section === "auditoria" ? (
+        <>
+          <SettingsSubnav active="auditoria" />
+          <AdminAuditPanel />
+        </>
       ) : (
         <AdminOverviewPanel />
       )}

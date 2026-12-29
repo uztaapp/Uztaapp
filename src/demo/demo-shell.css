@@ -1,0 +1,99 @@
+.demo-sandbox-root {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.demo-sandbox-bar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  background: #173f32;
+  color: #f4f7f5;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.demo-sandbox-bar-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.demo-sandbox-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #f0b849;
+  flex-shrink: 0;
+}
+
+.demo-sandbox-bar-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.demo-sandbox-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.demo-sandbox-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.demo-sandbox-btn-primary {
+  background: #f5f1ea;
+  border-color: #f5f1ea;
+  color: #173f32;
+}
+
+.demo-sandbox-btn-primary:hover {
+  background: #e9e2d5;
+  border-color: #e9e2d5;
+}
+
+.photo-demo-icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f1ea;
+}
+
+.photo-demo-icon {
+  width: 58%;
+  height: 58%;
+  object-fit: contain;
+}
+
+@media (max-width: 480px) {
+  .demo-sandbox-bar {
+    padding: 7px 10px;
+  }
+  .demo-sandbox-btn {
+    padding: 4px 8px;
+    font-size: 11.5px;
+  }
+}

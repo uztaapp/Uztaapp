@@ -11,12 +11,14 @@ import {
   type ReviewComment,
 } from "../lib/reviews";
 import config from "../../config/uzta-cloud.public.json";
+import { useDemoReviews } from "../demo/demo-reviews-context";
 import "./seller-reviews.css";
 export function useReviewSummaries(
   ids: string[],
   enabled = config.reviewsReady,
 ) {
   const { mode } = useUzta();
+  const demoReviews = useDemoReviews();
   const key = JSON.stringify([...new Set(ids)].sort());
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<{
@@ -27,7 +29,7 @@ export function useReviewSummaries(
   }>({ key: "", rows: [], error: false, loading: false });
   useEffect(() => {
     let active = true;
-    if (!enabled || mode !== "cloud") return;
+    if (!enabled || mode !== "cloud" || demoReviews) return;
     setState({ key, rows: [], error: false, loading: true });
     void reviewSummaries(JSON.parse(key))
       .then((rows) => {
@@ -39,7 +41,16 @@ export function useReviewSummaries(
     return () => {
       active = false;
     };
-  }, [key, enabled, mode, revision]);
+  }, [key, enabled, mode, demoReviews, revision]);
+  if (demoReviews) {
+    return {
+      key,
+      rows: demoReviews.getSummaries(ids),
+      error: false,
+      loading: false,
+      retry: () => setRevision((value) => value + 1),
+    };
+  }
   const visible =
     state.key === key && enabled && mode === "cloud"
       ? state
@@ -94,6 +105,7 @@ export function SellerReviews({
 }) {
   useLanguage();
   const { mode } = useUzta();
+  const demoReviews = useDemoReviews();
   const [revision, setRevision] = useState(0);
   const [comments, setComments] = useState<{
     id: string;
@@ -102,7 +114,7 @@ export function SellerReviews({
   } | null>(null);
   useEffect(() => {
     let active = true;
-    if (!enabled || mode !== "cloud") return;
+    if (!enabled || mode !== "cloud" || demoReviews) return;
     void reviewComments(producerId)
       .then((rows) => {
         if (active) setComments({ id: producerId, rows, error: false });
@@ -113,7 +125,30 @@ export function SellerReviews({
     return () => {
       active = false;
     };
-  }, [producerId, enabled, mode, revision]);
+  }, [producerId, enabled, mode, demoReviews, revision]);
+  if (demoReviews) {
+    const value = summaries.rows.find((row) => row.producer_id === producerId);
+    const demoRows = demoReviews.getComments(producerId);
+    return (
+      <div className="seller-reviews">
+        <RatingSummary value={value} />
+        {!value && <p>{t("Sin valoraciones todavía")}</p>}
+        {demoRows.map((r) => (
+          <article key={r.id}>
+            <strong>★ {r.rating} / 5</strong>
+            <time dateTime={r.created_at}>
+              {new Intl.DateTimeFormat(currentLanguage(), {
+                dateStyle: "medium",
+              }).format(new Date(r.created_at))}
+            </time>
+            <p lang="" translate="no">
+              {r.comment}
+            </p>
+          </article>
+        ))}
+      </div>
+    );
+  }
   if (!enabled || mode !== "cloud")
     return <p>{t("Valoraciones pendientes de activación.")}</p>;
   const current = comments?.id === producerId ? comments : null;
@@ -189,6 +224,7 @@ function ReviewForm({
   enabled: boolean;
 }) {
   useLanguage();
+  const demoReviews = useDemoReviews();
   const [rating, setRating] = useState(0),
     [comment, setComment] = useState("");
   const [status, setStatus] = useState<"loading" | "ready" | "saved" | "error">(
@@ -200,6 +236,17 @@ function ReviewForm({
     locked = useRef(false);
   useEffect(() => {
     alive.current = true;
+    if (demoReviews) {
+      const existing = demoReviews.getOwnReview(orderId);
+      if (existing) {
+        setRating(existing.rating);
+        setComment(existing.comment);
+      }
+      setStatus(existing ? "saved" : "ready");
+      return () => {
+        alive.current = false;
+      };
+    }
     if (enabled)
       void ownReview(orderId, userId)
         .then((r) => {
@@ -217,8 +264,8 @@ function ReviewForm({
     return () => {
       alive.current = false;
     };
-  }, [enabled, orderId, userId]);
-  if (!enabled) return null;
+  }, [enabled, orderId, userId, demoReviews]);
+  if (!enabled && !demoReviews) return null;
   if (status === "loading")
     return <p role="status">{t("Cargando valoraciones…")}</p>;
   if (status === "error")
@@ -239,7 +286,11 @@ function ReviewForm({
         setSaving(true);
         setError(false);
         try {
-          await submitReview(orderId, rating, comment);
+          if (demoReviews) {
+            demoReviews.submitReview(orderId, rating, comment);
+          } else {
+            await submitReview(orderId, rating, comment);
+          }
           if (alive.current) setStatus("saved");
         } catch {
           if (alive.current) setError(true);

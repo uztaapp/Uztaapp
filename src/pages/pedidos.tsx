@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Check, ChevronRight, ScanLine } from "lucide-react";
 import { Photo, Modal, euro, useDemo } from "../design";
+import { useScopedPath } from "../components/demo-base-path";
 import { PickupLocation } from "../components/pickup-location";
 import { pickupDate } from "../lib/pickup-date";
 import { currentLanguage } from "../lib/language";
@@ -115,6 +116,7 @@ function OrderLinesSummary({
 export function Pedidos() {
   useLanguage();
   usePageMeta({ title: t("Mis pedidos") });
+  const scoped = useScopedPath();
   const search = useSearch({ strict: false }) as {
     pedido?: string;
     vista?: string;
@@ -283,7 +285,7 @@ export function Pedidos() {
       }
       setPickupCode({ orderId: order.id, value: reservationCode(order.id) });
       await navigate({
-        to: "/pedidos",
+        to: scoped("/pedidos") as "/pedidos",
         search: { pedido: order.id, vista: "productor" },
       });
     } catch {
@@ -329,7 +331,10 @@ export function Pedidos() {
         ) : (
           <>
             <p>{t("Regístrate o inicia sesión para continuar.")}</p>
-            <Link className="primary action-link" to="/perfil">
+            <Link
+              className="primary action-link"
+              to={scoped("/perfil") as "/perfil"}
+            >
               {t("Regístrate o inicia sesión")}
             </Link>
           </>
@@ -356,7 +361,7 @@ export function Pedidos() {
                 setTab(item);
                 setCancelConfirm(null);
                 void navigate({
-                  to: "/pedidos",
+                  to: scoped("/pedidos") as "/pedidos",
                   search: {
                     vista: item === "Como productor" ? "productor" : undefined,
                   },
@@ -550,7 +555,7 @@ export function Pedidos() {
                     onClick={() => {
                       setActionNotice("");
                       void navigate({
-                        to: "/pedidos",
+                        to: scoped("/pedidos") as "/pedidos",
                         search: { pedido: o.id, vista: "productor" },
                       });
                     }}
@@ -604,7 +609,7 @@ export function Pedidos() {
             onClick={() => {
               setActionNotice("");
               void navigate({
-                to: "/pedidos",
+                to: scoped("/pedidos") as "/pedidos",
                 search: {
                   pedido: o.id,
                   vista: tab === "Como productor" ? "productor" : undefined,
@@ -738,7 +743,7 @@ export function Pedidos() {
         ) : !visible.length && !busy && !storageError ? (
           <div className="empty">
             <h2>{t("No hay pedidos todavía")}</h2>
-            <Link to="/">{t("Ver productos")}</Link>
+            <Link to={scoped("/") as "/"}>{t("Ver productos")}</Link>
           </div>
         ) : null}
       </div>
@@ -753,7 +758,7 @@ export function Pedidos() {
           }
           close={() =>
             void navigate({
-              to: "/pedidos",
+              to: scoped("/pedidos") as "/pedidos",
               search: {
                 vista: tab === "Como productor" ? "productor" : undefined,
               },

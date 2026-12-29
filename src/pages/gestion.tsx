@@ -25,6 +25,7 @@ import {
 } from "react";
 import { Link } from "@tanstack/react-router";
 import { Modal, Photo, euro, useDemo } from "../design";
+import { useScopedPath } from "../components/demo-base-path";
 import {
   categories,
   lineTotal,
@@ -60,6 +61,7 @@ export function Gestion({
   useLanguage();
   const reviewCopy = sellerReviewCopy[currentLanguage()];
   const { data, run, show, mode, busy, managedFarmId } = useDemo();
+  const scoped = useScopedPath();
   const farm = data.farms.find((f) => f.id === managedFarmId)!;
   const sellerTypesEnabled = mode === "demo" || cloudConfig.sellerTypesReady;
   const lockedMode = mode === "cloud" ? lockedSellerMode(data) : null;
@@ -643,7 +645,10 @@ export function Gestion({
               </section>
             ) : null}
             <button className="primary">{t("Guardar tienda")}</button>
-            <Link to="/productor" search={{ tienda: farm.id }}>
+            <Link
+              to={scoped("/productor") as "/productor"}
+              search={{ tienda: farm.id }}
+            >
               {t("Ver la tienda")}
             </Link>
           </fieldset>
@@ -850,7 +855,10 @@ export function Gestion({
             </div>
           </dl>
           <p>{t("No representa cobros ni facturación.")}</p>
-          <Link to="/pedidos" search={{ vista: "productor" }}>
+          <Link
+            to={scoped("/pedidos") as "/pedidos"}
+            search={{ vista: "productor" }}
+          >
             {t("Ver pedidos recibidos")}
           </Link>
         </>

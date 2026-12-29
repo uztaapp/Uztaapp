@@ -23,8 +23,8 @@ import { SalesLinks, SalesPanel } from "../components/sales-panel";
 import { MyFavorites } from "../components/favorites";
 import "./perfil.css";
 import { t, useLanguage } from "../lib/language";
-import { useEffect, useState, useRef, type FormEvent } from "react";
-import { verifyAdminAccess } from "../lib/admin";
+import { useState, useRef, type FormEvent } from "react";
+import { useVerifiedAdminAccess } from "../lib/use-admin-access";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ShieldCheck,
@@ -44,6 +44,7 @@ import {
 } from "lucide-react";
 import { setTextSize, textSizes, useTextSize } from "../lib/text-size";
 import { Modal, useDemo } from "../design";
+import { useScopedPath } from "../components/demo-base-path";
 import { euro, futureSlot, lineTotal, profileSchema } from "../lib/local-model";
 import { pickupDate } from "../lib/pickup-date";
 import { Gestion } from "./gestion";
@@ -74,28 +75,16 @@ export function Perfil() {
   const detectedTown = nearbyLocality(buyerLocation.point, data.farms);
   const profileLocationInput = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+  const scoped = useScopedPath();
   const search = useSearch({ strict: false }) as { apartado?: string };
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const [guideOpen, setGuideOpen] = useState(false);
-  const [verifiedAdminFor, setVerifiedAdminFor] = useState<string | null>(null);
-  useEffect(() => {
-    let active = true;
-    if (mode !== "cloud" || !data.sessionActive || !userId) {
-      setVerifiedAdminFor(null);
-      return;
-    }
-    void verifyAdminAccess()
-      .then((allowed) => {
-        if (active) setVerifiedAdminFor(allowed ? userId : null);
-      })
-      .catch(() => {
-        if (active) setVerifiedAdminFor(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [mode, data.sessionActive, userId]);
+  const isVerifiedAdmin = useVerifiedAdminAccess(
+    mode,
+    data.sessionActive,
+    userId,
+  );
   const labels: Record<string, string> = {
     tienda: "Mi tienda",
     productos: "Productos",
@@ -292,6 +281,18 @@ export function Perfil() {
           )}
         </div>
       </div>
+      {isVerifiedAdmin && (
+        <Link className="profile-row profile-admin-entry" to="/admin">
+          <span className="profile-admin-entry-icon" aria-hidden="true">
+            <ShieldCheck size={19} />
+          </span>
+          <span className="profile-admin-entry-text">
+            <strong>{t("Administración")}</strong>
+            <small>{t("Panel de control de UZTA")}</small>
+          </span>
+          <ChevronRight aria-hidden="true" />
+        </Link>
+      )}
       {nextOrder && (
         <section
           className="profile-next-order"
@@ -324,7 +325,7 @@ export function Perfil() {
           </p>
           <Link
             className="profile-next-order-link"
-            to="/pedidos"
+            to={scoped("/pedidos") as "/pedidos"}
             search={{ pedido: nextOrder.id }}
           >
             {t("Ver mi reserva")}
@@ -332,7 +333,7 @@ export function Perfil() {
         </section>
       )}
       <div className="profile-shortcuts">
-        <Link className="profile-row" to="/pedidos">
+        <Link className="profile-row" to={scoped("/pedidos") as "/pedidos"}>
           <CalendarDays aria-hidden="true" />
           <span>{t("Mis pedidos")}</span>
           {ownOrders.length > 0 && (
@@ -342,7 +343,7 @@ export function Perfil() {
         </Link>
         <Link
           className="profile-row"
-          to="/perfil"
+          to={scoped("/perfil") as "/perfil"}
           search={{ apartado: "favoritos" }}
         >
           <Heart aria-hidden="true" />
@@ -399,13 +400,6 @@ export function Perfil() {
           })}
         </div>
       </section>
-      {mode === "cloud" && userId && verifiedAdminFor === userId && (
-        <Link className="profile-row" to="/admin">
-          <ShieldCheck aria-hidden="true" />
-          <span>{t("Administración")}</span>
-          <ChevronRight aria-hidden="true" />
-        </Link>
-      )}
       <SalesLinks />
       <Link
         className="profile-row"
@@ -420,7 +414,7 @@ export function Perfil() {
       {data.producerAccess?.admin && (
         <Link
           className="profile-row"
-          to="/perfil"
+          to={scoped("/perfil") as "/perfil"}
           search={{ apartado: "solicitudes" }}
         >
           <ClipboardList aria-hidden="true" />

@@ -10,6 +10,7 @@ import {
   type CSSProperties,
 } from "react";
 import { Sprout, Apple, Flower2, Milk, UserRound, Store } from "lucide-react";
+import { useDemoAssets } from "../demo/demo-assets";
 export function LoadingPhoto({
   className = "",
   src,
@@ -68,6 +69,8 @@ function RecoveringPhoto({
       onError={() => {
         if (replacement) {
           setReplacement(null);
+        } else if (src.startsWith("/")) {
+          setReplacement(null);
         } else if (!attempted.current) {
           attempted.current = true;
           void renewSignedPhoto(src).then((url) => setReplacement(url ?? null));
@@ -90,6 +93,7 @@ export function Photo({
   priority?: boolean;
 }) {
   useLanguage();
+  const demoAssets = useDemoAssets();
   const [x, y, width, height] = crop;
   const Illustration = /manzana/i.test(label)
     ? Apple
@@ -128,7 +132,25 @@ export function Photo({
         fetchPriority={priority ? "high" : undefined}
       />
     );
-  if (width <= 0 || height <= 0) return placeholder(false);
+  if (width <= 0 || height <= 0) {
+    if (demoAssets?.active) {
+      const iconSrc = demoAssets.iconForLabel(label);
+      if (iconSrc) {
+        return (
+          <div className={`photo photo-demo-icon-wrap ${className}`}>
+            <img
+              src={iconSrc}
+              alt={label}
+              className="photo-demo-icon"
+              loading={priority ? "eager" : "lazy"}
+              decoding="async"
+            />
+          </div>
+        );
+      }
+    }
+    return placeholder(false);
+  }
   const style: CSSProperties = {
     backgroundImage: "url(/images/uzta-reference.png)",
     backgroundSize: `${(1536 / width) * 100}% ${(1024 / height) * 100}%`,

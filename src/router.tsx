@@ -28,6 +28,7 @@ import {
 import { DemoProvider, ModeBanner, useDemo } from "./design";
 import { lazy, Suspense, useState } from "react";
 import { parseAdminSection } from "./lib/admin";
+import { categories } from "./lib/local-model";
 import { SkeletonLines } from "./components/route-loading";
 import { Explorar } from "./pages/explorar";
 import {
@@ -54,6 +55,26 @@ export function Shell() {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
+  const isDemoRoute = pathname === "/demo" || pathname.startsWith("/demo/");
+  if (isDemoRoute) {
+    return <Outlet />;
+  }
+  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+  if (isAdminRoute) {
+    return (
+      <DemoProvider>
+        <ModeBanner />
+        <a className="skip" href="#contenido-admin">
+          {t("Saltar al contenido")}
+        </a>
+        <div id="contenido-admin">
+          <AppRecovery key={pathname}>
+            <Outlet />
+          </AppRecovery>
+        </div>
+      </DemoProvider>
+    );
+  }
   return (
     <DemoProvider>
       <ModeBanner />
@@ -233,11 +254,20 @@ const home = createRoute({
   path: "/",
   component: Inicio,
 });
+function parseOptionalCategory(value: unknown): string | undefined {
+  return typeof value === "string" &&
+    (categories as readonly string[]).includes(value)
+    ? value
+    : undefined;
+}
 const explore = createRoute({
   getParentRoute: () => root,
   path: "/explorar",
-  validateSearch: (s: Record<string, unknown>): { q?: string } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { q?: string; categoria?: string } => ({
     q: typeof s.q === "string" ? s.q.slice(0, 100) : undefined,
+    categoria: parseOptionalCategory(s.categoria),
   }),
   component: Explorar,
 });
@@ -333,11 +363,110 @@ const admin = createRoute({
   }),
   component: AdminRouteComponent,
 });
+function AdminReportsRouteComponent() {
+  return (
+    <Suspense
+      fallback={
+        <div className="info-panel" role="status">
+          <SkeletonLines />
+        </div>
+      }
+    >
+      <LazyAdmin defaultSection="informes" />
+    </Suspense>
+  );
+}
+const adminReports = createRoute({
+  getParentRoute: () => root,
+  path: "/admin/reports",
+  component: AdminReportsRouteComponent,
+});
+const LazyDemoShell = lazy(() =>
+  import("./demo/demo-shell").then((mod) => ({ default: mod.DemoShell })),
+);
+function DemoShellRouteComponent() {
+  return (
+    <Suspense
+      fallback={
+        <div className="info-panel" role="status">
+          <SkeletonLines />
+        </div>
+      }
+    >
+      <LazyDemoShell />
+    </Suspense>
+  );
+}
+const demoLayout = createRoute({
+  getParentRoute: () => root,
+  path: "/demo",
+  component: DemoShellRouteComponent,
+});
+const demoHome = createRoute({
+  getParentRoute: () => demoLayout,
+  path: "/",
+  component: Inicio,
+});
+const demoExplore = createRoute({
+  getParentRoute: () => demoLayout,
+  path: "/explorar",
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { q?: string; categoria?: string } => ({
+    q: typeof s.q === "string" ? s.q.slice(0, 100) : undefined,
+    categoria: parseOptionalCategory(s.categoria),
+  }),
+  component: Explorar,
+});
+const demoProducer = createRoute({
+  getParentRoute: () => demoLayout,
+  path: "/productor",
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { tienda?: string; producto?: string } => ({
+    tienda: typeof s.tienda === "string" ? s.tienda : undefined,
+    producto: typeof s.producto === "string" ? s.producto : undefined,
+  }),
+  component: Productor,
+});
+const demoBasket = createRoute({
+  getParentRoute: () => demoLayout,
+  path: "/cesta",
+  component: Cesta,
+});
+const demoOrders = createRoute({
+  getParentRoute: () => demoLayout,
+  path: "/pedidos",
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { pedido?: string; vista?: string } => ({
+    pedido: typeof s.pedido === "string" ? s.pedido : undefined,
+    vista: typeof s.vista === "string" ? s.vista : undefined,
+  }),
+  component: Pedidos,
+});
+const demoProfile = createRoute({
+  getParentRoute: () => demoLayout,
+  path: "/perfil",
+  validateSearch: (s: Record<string, unknown>): { apartado?: string } => ({
+    apartado: typeof s.apartado === "string" ? s.apartado : undefined,
+  }),
+  component: Perfil,
+});
 export const routeTree = root.addChildren([
   privacy,
   terms,
   sell,
   admin,
+  adminReports,
+  demoLayout.addChildren([
+    demoHome,
+    demoExplore,
+    demoProducer,
+    demoBasket,
+    demoOrders,
+    demoProfile,
+  ]),
   home,
   explore,
   producer,

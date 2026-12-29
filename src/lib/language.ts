@@ -19,6 +19,7 @@ import { notificationLabels } from "./notification-labels";
 import { sellerLabels } from "./seller-labels";
 import { bookingLabels } from "./booking-labels";
 import { extraLabels } from "./language-extra";
+import { demoLabels } from "../demo/demo-labels";
 export const languages = [
   { code: "es", name: "Español" },
   { code: "eu", name: "Euskara" },
@@ -125,6 +126,7 @@ const dictionary: Record<string, readonly [string, string, string]> = {
   ...interfaceLabels,
   ...accountMarketLabels,
   ...producerSheetLabels,
+  ...demoLabels,
   Inicio: ["Accueil", "Home", "Hasiera"],
   Productor: ["Producteur", "Producer", "Ekoizlea"],
   Cesta: ["Panier", "Basket", "Saskia"],
@@ -148,6 +150,11 @@ const dictionary: Record<string, readonly [string, string, string]> = {
     "Zure inguruko produktuak",
   ],
   "Ver todos": ["Tout voir", "View all", "Ikusi guztiak"],
+  "Vista de productos": [
+    "Vue des produits",
+    "Product view",
+    "Produktuen ikuspegia",
+  ],
   "Mis favoritos": ["Mes favoris", "My favourites", "Nire gogokoak"],
   "Directamente del productor": [
     "Directement du producteur",

@@ -24,6 +24,7 @@ import {
 } from "../lib/availability";
 import "./cesta.css";
 import { t, useLanguage } from "../lib/language";
+import { useScopedPath } from "../components/demo-base-path";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -232,6 +233,7 @@ export function Cesta() {
     retryLoad,
   } = useDemo();
   const offline = useOffline();
+  const scoped = useScopedPath();
   const guest = mode === "cloud" && !data.sessionActive;
   const [access, setAccess] = useState<string | null>(null);
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -908,7 +910,7 @@ export function Cesta() {
                 <Link
                   key={id}
                   className="text-button"
-                  to="/pedidos"
+                  to={scoped("/pedidos") as "/pedidos"}
                   search={{ pedido: id }}
                 >
                   {t("Ver reserva anterior")} (#{reservationCode(id)})
@@ -1113,13 +1115,17 @@ export function Cesta() {
                   {t("Añadir al calendario")}
                 </a>
               )}
-              <Link className="primary" to="/pedidos" search={{ pedido: id }}>
+              <Link
+                className="primary"
+                to={scoped("/pedidos") as "/pedidos"}
+                search={{ pedido: id }}
+              >
                 {t("Ver mi reserva")}
               </Link>
             </section>
           );
         })}
-        <Link className="text-button" to="/">
+        <Link className="text-button" to={scoped("/") as "/"}>
           {t("Seguir comprando")}
         </Link>
       </div>
@@ -1323,7 +1329,7 @@ export function Cesta() {
             </div>
             <h2>{t("La cesta está vacía")}</h2>
             <p>{t("Descubre qué tienen los productores esta semana.")}</p>
-            <Link className="primary" to="/">
+            <Link className="primary" to={scoped("/") as "/"}>
               {t("Ver productos")}
             </Link>
           </div>
@@ -1357,7 +1363,7 @@ export function Cesta() {
                     <div>
                       <h3 lang={lang}>
                         <Link
-                          to="/productor"
+                          to={scoped("/productor") as "/productor"}
                           search={{
                             tienda: product.farmId,
                             producto: product.id,
@@ -1998,7 +2004,9 @@ export function Cesta() {
               {!data.sessionActive && (
                 <p>
                   {t("Inicia sesión para reservar:")}{" "}
-                  <Link to="/perfil">{t("Mi perfil")}</Link>
+                  <Link to={scoped("/perfil") as "/perfil"}>
+                    {t("Mi perfil")}
+                  </Link>
                 </p>
               )}
               {step === 2 ? (

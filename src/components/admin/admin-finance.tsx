@@ -326,7 +326,7 @@ function MonthlyCommissionsChart({
                   y={padTop}
                   width={step}
                   height={innerH}
-                  fill={isSelected ? "rgba(61, 88, 45, 0.08)" : "transparent"}
+                  fill={isSelected ? "rgba(23, 63, 50, 0.08)" : "transparent"}
                 />
                 {effVal > 0 && (
                   <rect
@@ -335,7 +335,7 @@ function MonthlyCommissionsChart({
                     width={barW}
                     height={Math.max(2, effH)}
                     rx={2}
-                    fill="#3d582d"
+                    fill="#173F32"
                   />
                 )}
                 {colVal > 0 && (
@@ -345,7 +345,7 @@ function MonthlyCommissionsChart({
                     width={barW}
                     height={Math.max(2, colH)}
                     rx={2}
-                    fill="#8ba56f"
+                    fill="#b8a992"
                   />
                 )}
               </g>

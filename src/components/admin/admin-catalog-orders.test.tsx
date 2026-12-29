@@ -295,7 +295,9 @@ describe("Block 3 admin panels (Products, Orders, Pickups)", () => {
     expect(screen.getByText("Sin bolsa de plástico")).toBeInTheDocument();
     expect(screen.getByText("Lo preparamos en caja.")).toBeInTheDocument();
     expect(screen.getByText(/Ficha de solo lectura/)).toBeInTheDocument();
-    expect(screen.getByText(/Ficha de cliente en Bloque 4/)).toBeInTheDocument();
+    expect(screen.getByText("Comprador (sin correo)")).toBeInTheDocument();
+    expect(screen.getByText("50000000…0004")).toBeInTheDocument();
+    expect(screen.queryByText(/Bloque 4/)).not.toBeInTheDocument();
   });
 
   it("switches Pickups tabs and warns overdue pickups remain Pendiente", async () => {

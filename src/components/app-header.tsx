@@ -13,6 +13,7 @@ import { useNavigationOrigin } from "./navigation-origin";
 import { LanguageSelector } from "./language-selector";
 import { BackLink } from "./back-link";
 import { NotificationBell } from "./notification-bell";
+import { stripBasePath, useScopedPath } from "./demo-base-path";
 import { t, useLanguage } from "../lib/language";
 import "./app-header.css";
 
@@ -42,6 +43,7 @@ export function HeaderFrame({
   recovery?: boolean;
 }) {
   useLanguage();
+  const scoped = useScopedPath();
   return (
     <header
       className={`app-header${home ? " app-header--home" : " app-header--compact"} ${className}`}
@@ -49,7 +51,7 @@ export function HeaderFrame({
     >
       <div className="app-header-navigation">
         {recovery ? (
-          <a href="/" className="app-header-brand" aria-label={t("Inicio")}>
+          <a href={scoped("/")} className="app-header-brand" aria-label={t("Inicio")}>
             <img
               src="/brand/logo-wordmark.png"
               width="100"
@@ -58,7 +60,7 @@ export function HeaderFrame({
             />
           </a>
         ) : (
-          <Link to="/" className="app-header-brand" aria-label={t("Inicio")}>
+          <Link to={scoped("/") as "/"} className="app-header-brand" aria-label={t("Inicio")}>
             <img
               src="/brand/logo-wordmark.png"
               width="100"
@@ -105,12 +107,13 @@ export function HeaderFrame({
 }
 function CommonHeaderActions({ home }: { home: boolean }) {
   const context = useContext(AppContext);
+  const scoped = useScopedPath();
   const userId = context?.userId;
   const mode = context?.mode;
   return (
     <>
       <Link
-        to="/perfil"
+        to={scoped("/perfil") as "/perfil"}
         search={{ apartado: "favoritos" }}
         state={{ favoriteReturnTo: home ? "/" : undefined }}
         className="header-favorites"
@@ -124,7 +127,7 @@ function CommonHeaderActions({ home }: { home: boolean }) {
           <NotificationBell />
         ) : (
           <Link
-            to="/perfil"
+            to={scoped("/perfil") as "/perfil"}
             className="header-notification-login"
             aria-label={t("Notificaciones")}
           >
@@ -141,8 +144,9 @@ export function HomeHeader({ location }: { location: ReactNode }) {
 }
 export function HeaderLayout({ children }: { children: ReactNode }) {
   useLanguage();
+  const scoped = useScopedPath();
   const location = useRouterState({ select: (state) => state.location });
-  const pathname = location.pathname;
+  const pathname = stripBasePath(location.pathname);
   const origin = useNavigationOrigin();
   const section = (location.search as { apartado?: string }).apartado;
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
@@ -163,7 +167,7 @@ export function HeaderLayout({ children }: { children: ReactNode }) {
             pathname === "/perfil" && !section ? (
               <Link
                 className="header-close"
-                to="/"
+                to={scoped("/") as "/"}
                 aria-label={t("Volver al inicio")}
               >
                 <X size={23} aria-hidden="true" />

@@ -22,7 +22,11 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+  type WheelEvent as ReactWheelEvent,
 } from "react";
 import { Link, useSearch } from "@tanstack/react-router";
 import {
@@ -36,6 +40,7 @@ import {
   Star,
 } from "lucide-react";
 import { useDemo } from "../design";
+import { useScopedPath } from "../components/demo-base-path";
 import { categories, futureSlot, isMarketPickupSlot } from "../lib/local-model";
 import {
   clearBuyerLocation,
@@ -59,6 +64,162 @@ import "./explorar.css";
 import { t, useLanguage } from "../lib/language";
 import { sellerPosition, type SellerType } from "../lib/sellers";
 const ProducerMap = lazy(() => import("../components/producer-map"));
+const ALL_CATEGORY_ICON = "/brand/icons/basket.png";
+const CATEGORY_ICONS: Record<(typeof categories)[number], string> = {
+  Verduras: "/brand/icons/vegetables.png",
+  Frutas: "/brand/icons/fruit.png",
+  Huevos: "/brand/icons/eggs.png",
+  Lácteos: "/brand/icons/dairy.png",
+  Pan: "/brand/icons/bread.png",
+  Carne: "/brand/icons/meat.png",
+  Aves: "/brand/icons/poultry.png",
+  Miel: "/brand/icons/honey.png",
+  Aceite: "/brand/icons/oil.png",
+  Vino: "/brand/icons/wine.png",
+  Conservas: "/brand/icons/preserves.png",
+  Plantas: "/brand/icons/plants.png",
+  Flores: "/brand/icons/flowers.png",
+  Otros: "/brand/icons/other.png",
+};
+
+function CategoryBar({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startScroll: number;
+    moved: boolean;
+  }>({
+    active: false,
+    pointerId: -1,
+    startX: 0,
+    startScroll: 0,
+    moved: false,
+  });
+
+  const handleWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
+    const el = scrollerRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+      el.scrollLeft += event.deltaY;
+      event.preventDefault();
+    }
+  };
+
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
+    const el = scrollerRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    dragRef.current = {
+      active: true,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startScroll: el.scrollLeft,
+      moved: false,
+    };
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const state = dragRef.current;
+    const el = scrollerRef.current;
+    if (!state.active || !el || state.pointerId !== event.pointerId) return;
+    const dx = event.clientX - state.startX;
+    if (!state.moved && Math.abs(dx) > 5) {
+      state.moved = true;
+      el.classList.add("is-dragging");
+    }
+    if (state.moved) {
+      el.scrollLeft = state.startScroll - dx;
+    }
+  };
+
+  const endDrag = () => {
+    const el = scrollerRef.current;
+    if (dragRef.current.active) {
+      dragRef.current.active = false;
+      el?.classList.remove("is-dragging");
+      if (dragRef.current.moved) {
+        window.setTimeout(() => {
+          dragRef.current.moved = false;
+        }, 0);
+      }
+    }
+  };
+
+  const selectCategory = (
+    next: string,
+    event: ReactMouseEvent<HTMLButtonElement>,
+  ) => {
+    if (dragRef.current.moved) {
+      dragRef.current.moved = false;
+      event.preventDefault();
+      return;
+    }
+    onChange(next);
+    event.currentTarget.scrollIntoView?.({
+      behavior: "smooth",
+      inline: "center",
+      block: "nearest",
+    });
+  };
+
+  const items: Array<{ id: string; label: string; icon: string }> = [
+    { id: "", label: t("Todas"), icon: ALL_CATEGORY_ICON },
+    ...categories.map((cat) => ({
+      id: cat,
+      label: t(cat),
+      icon: CATEGORY_ICONS[cat],
+    })),
+  ];
+
+  return (
+    <div
+      ref={scrollerRef}
+      className="explore-categories"
+      role="group"
+      aria-label={t("Categorías")}
+      onWheel={handleWheel}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onPointerLeave={endDrag}
+    >
+      {items.map((item) => {
+        const active = value === item.id;
+        return (
+          <button
+            key={item.id || "__all__"}
+            type="button"
+            className={`explore-category${active ? " active" : ""}`}
+            aria-pressed={active}
+            onClick={(event) => selectCategory(item.id, event)}
+          >
+            <span className="explore-category-icon" aria-hidden="true">
+              <img
+                src={item.icon}
+                alt=""
+                width={26}
+                height={26}
+                loading="eager"
+                decoding="async"
+                draggable={false}
+              />
+            </span>
+            <span className="explore-category-label">{item.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 export function Explorar() {
   useLanguage();
   const title = t("Productores");
@@ -67,10 +228,18 @@ export function Explorar() {
   const [sellerType, setSellerType] = useState<SellerType | "">("");
   const [availability, setAvailability] = useState<AvailabilityFilter>("all");
   const { data, mode, busy, storageError } = useDemo();
+  const scoped = useScopedPath();
   const reviews = useReviewSummaries(data.farms.map((f) => f.id));
-  const { q } = useSearch({ from: "/explorar" });
+  const { q, categoria } = useSearch({ strict: false }) as {
+    q?: string;
+    categoria?: string;
+  };
+  const validCategoria =
+    categoria && (categories as readonly string[]).includes(categoria)
+      ? categoria
+      : "";
   const [query, setQuery] = useState(q ?? ""),
-    [category, setCategory] = useState(""),
+    [category, setCategory] = useState(validCategoria),
     [radius, setRadius] = useState(0),
     [sort, setSort] = useState<ExploreSort>("nearest"),
     [localityInput, setLocalityInput] = useState("");
@@ -80,7 +249,9 @@ export function Explorar() {
     buyerLocation.source === "manual" ? buyerLocation.locality : "";
   const locating = buyerLocation.status === "pending";
   const [filters, setFilters] = useState(false),
-    [preferredList, setList] = useState<boolean | null>(null),
+    [preferredList, setList] = useState<boolean | null>(
+      validCategoria ? true : null,
+    ),
     [selected, setSelected] = useState<string | null>(null),
     [manualLocateAttempt, setManualLocateAttempt] = useState(false),
     [dismissedGeoError, setDismissedGeoError] = useState(false);
@@ -135,6 +306,12 @@ export function Explorar() {
   const list = preferredList ?? entries.length > 5;
   useEffect(() => setQuery(q ?? ""), [q]);
   useEffect(() => {
+    if (validCategoria) {
+      setCategory(validCategoria);
+      setList(true);
+    }
+  }, [validCategoria]);
+  useEffect(() => {
     if (filters) setLocalityInput(manualLocality);
   }, [filters, manualLocality]);
   const onSelect = useCallback((entry: ExploreEntry) => {
@@ -178,7 +355,7 @@ export function Explorar() {
       <button type="button" className="text-button" onClick={resetSearch}>
         {t("Quitar filtros")}
       </button>{" "}
-      <Link to="/">{t("Volver al inicio")}</Link>
+      <Link to={scoped("/") as "/"}>{t("Volver al inicio")}</Link>
     </>
   );
   function locate() {
@@ -187,7 +364,9 @@ export function Explorar() {
     void locateBuyer();
   }
   function resultRow({ farm, products }: ExploreEntry) {
-    const demoCover = mode === "demo" && farm.id === "urki";
+    const demoCover =
+      mode === "demo" &&
+      (farm.id === "urki" || farm.id.startsWith("demo-farm-"));
     const cover = farm.cover === undefined ? farm.coverUrl : farm.cover;
     const initials = farm.name
       .trim()
@@ -206,7 +385,7 @@ export function Explorar() {
     const content = (
       <Link
         key={farm.id}
-        to="/productor"
+        to={scoped("/productor") as "/productor"}
         search={{ tienda: farm.id }}
         className="explore-result-row"
       >
@@ -310,7 +489,8 @@ export function Explorar() {
         <StoreCover
           farm={farm}
           crop={
-            mode === "demo" && farm.id === "urki"
+            mode === "demo" &&
+            (farm.id === "urki" || farm.id.startsWith("demo-farm-"))
               ? [469, 103, 176, 103]
               : [0, 0, 0, 0]
           }
@@ -330,7 +510,10 @@ export function Explorar() {
           </p>
         </div>
         <div className="explore-preview-actions">
-          <Link to="/productor" search={{ tienda: farm.id }}>
+          <Link
+            to={scoped("/productor") as "/productor"}
+            search={{ tienda: farm.id }}
+          >
             {t("Ver productos")} <ChevronRight size={14} aria-hidden="true" />
           </Link>
           {mapsUrl && (
@@ -411,6 +594,15 @@ export function Explorar() {
             </button>
           ))}
         </div>
+        {list && (
+          <CategoryBar
+            value={category}
+            onChange={(next) => {
+              setCategory(next);
+              setList(true);
+            }}
+          />
+        )}
         {filters ? (
           <div id="explore-filters" className="explore-filters">
             <div className="explore-filter-title">

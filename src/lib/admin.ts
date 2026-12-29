@@ -11,10 +11,12 @@ export const adminSections = [
   "recogidas",
   "clientes",
   "finanzas",
+  "informes",
   "resenas",
   "incidencias",
   "configuracion",
   "actividad",
+  "auditoria",
 ] as const;
 export type AdminSection = (typeof adminSections)[number];
 
@@ -27,12 +29,17 @@ export function parseAdminSection(value: unknown): AdminSection {
     value === "recogidas" ||
     value === "clientes" ||
     value === "finanzas" ||
+    value === "informes" ||
     value === "resenas" ||
     value === "incidencias" ||
     value === "configuracion" ||
-    value === "actividad"
+    value === "actividad" ||
+    value === "auditoria"
   ) {
     return value;
+  }
+  if (value === "reports") {
+    return "informes";
   }
   if (value === "resumen" || value === "inicio") {
     return "inicio";
