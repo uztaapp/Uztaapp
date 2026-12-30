@@ -770,6 +770,35 @@ it("persists seasonal availability and its estimate through existing product wri
     config.availabilityReady = before;
   }
 });
+it("persists per-product ecological status when productEcologicalReady is enabled", async () => {
+  const config = (await import("../../config/uzta-cloud.public.json")).default;
+  const before = config.productEcologicalReady;
+  config.productEcologicalReady = true;
+  try {
+    const f = fixture();
+    f.rows.uzta_products[0].ecological = false;
+    const loaded = await loadCloudData(user, f.api);
+    const product = loaded.data.products[0];
+    expect(product.ecological).toBe(false);
+    await persistCloudCommand(
+      loaded.data,
+      { type: "product", value: { ...product, ecological: true } },
+      user,
+      FARM,
+      f.api,
+    );
+    expect(f.log.at(-1)).toMatchObject({
+      table: "uzta_products",
+      value: { ecological: true },
+    });
+    // Nullable/absent ecological remains undefined so product inherits farm.ecological
+    delete f.rows.uzta_products[0].ecological;
+    const inherited = await loadCloudData(user, f.api);
+    expect(inherited.data.products[0].ecological).toBeUndefined();
+  } finally {
+    config.productEcologicalReady = before;
+  }
+});
 it("real reservation rejects upcoming products even if they still have stock", async () => {
   const f = fixture(),
     loaded = await loadCloudData(user, f.api);

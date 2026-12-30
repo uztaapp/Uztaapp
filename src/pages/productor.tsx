@@ -317,7 +317,18 @@ function ProducerProfile({
                         >
                           <ProductPhoto product={product} name={name} />
                           <div className="producer-product-copy">
-                            <h3 lang={lang}>{name}</h3>
+                            <h3 lang={lang}>
+                              {name}
+                              {(product.ecological ?? farm.ecological) && (
+                                <span
+                                  className="producer-product-bio"
+                                  aria-label={t("Ecológico")}
+                                >
+                                  <Leaf size={10} aria-hidden="true" />
+                                  <span>{t("Bio")}</span>
+                                </span>
+                              )}
+                            </h3>
                             <p className="producer-product-price">
                               {priceKnown ? (
                                 <>

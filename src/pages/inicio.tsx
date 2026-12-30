@@ -37,6 +37,7 @@ import {
   ArrowRight,
   List,
   LayoutGrid,
+  Leaf,
 } from "lucide-react";
 import { Photo, euro, useDemo } from "../design";
 import { useBasePath, useScopedPath } from "../components/demo-base-path";
@@ -91,6 +92,7 @@ export function Inicio() {
   const [localityInput, setLocalityInput] = useState("");
   const [radius, setRadius] = useState(0);
   const [query, setQuery] = useState("");
+  const [bioOnly, setBioOnly] = useState(false);
   const [productView, setProductView] = useState<HomeProductView>(() =>
     readHomeView(basePath),
   );
@@ -138,15 +140,22 @@ export function Inicio() {
       localityMatches(farm.location, manualLocality),
   );
   const entries = sortExploreEntries(filteredEntries, center, "nearest");
+  const isBioProduct = (
+    product: (typeof data.products)[number],
+    farm: (typeof data.farms)[number],
+  ) => (product.ecological ?? farm.ecological) === true;
   const visible = entries
     .flatMap(({ farm, products }) => {
       const distance = entryDistanceKm(farm, center);
-      return products.map((product) => ({
-        product,
-        farm,
-        available: canReserve(product),
-        distance,
-      }));
+      return products
+        .filter((product) => !bioOnly || isBioProduct(product, farm))
+        .map((product) => ({
+          product,
+          farm,
+          bio: isBioProduct(product, farm),
+          available: canReserve(product),
+          distance,
+        }));
     })
     .sort((a, b) => {
       const availabilityDiff = Number(b.available) - Number(a.available);
@@ -185,7 +194,7 @@ export function Inicio() {
       ? categories
           .map((category) => ({
             category,
-            items: visible.filter(({ product, farm, available }) => {
+            items: visible.filter(({ product, farm, bio, available }) => {
               if (!available || product.category !== category) return false;
               if (!terms.length) return true;
               const index = searchable(
@@ -195,6 +204,7 @@ export function Inicio() {
                   farm.location,
                   product.category,
                   t(product.category),
+                  bio ? "bio ecologico ecologique organic ekologiko" : "",
                 ].join(" "),
               );
               return terms.every((term) => index.includes(term));
@@ -424,17 +434,29 @@ export function Inicio() {
             </button>
           </div>
         </div>
-        <label className="home-search-field">
-          <Search size={18} aria-hidden="true" />
-          <input
-            type="search"
-            aria-label={t("Buscar productos, productores o localidades")}
-            placeholder={t("Tomates, huevos…")}
-            value={query}
-            maxLength={100}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
+        <div className="home-search-row">
+          <label className="home-search-field">
+            <Search size={18} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label={t("Buscar productos, productores o localidades")}
+              placeholder={t("Tomates, huevos…")}
+              value={query}
+              maxLength={100}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className={`home-bio-filter${bioOnly ? " is-active" : ""}`}
+            aria-pressed={bioOnly}
+            aria-label={t("Filtrar solo productos ecológicos / bio")}
+            onClick={() => setBioOnly((prev) => !prev)}
+          >
+            <Leaf size={15} aria-hidden="true" />
+            <span>{t("Bio")}</span>
+          </button>
+        </div>
         {productView === "categories" && !loadingProducts ? (
           <div className="home-cat-sections">
             {categoryGroups.map(({ category, items }) => (
@@ -459,7 +481,7 @@ export function Inicio() {
                   onWheel={handleCarouselWheel}
                   aria-label={t(category)}
                 >
-                  {items.map(({ product, farm }, photoIndex) => (
+                  {items.map(({ product, farm, bio }, photoIndex) => (
                     <ProductName
                       key={product.id}
                       {...product}
@@ -492,6 +514,15 @@ export function Inicio() {
                                 label={name}
                               />
                             </Link>
+                            {bio && (
+                              <span
+                                className="home-cat-bio"
+                                aria-label={t("Ecológico")}
+                              >
+                                <Leaf size={10} aria-hidden="true" />
+                                <span>{t("Bio")}</span>
+                              </span>
+                            )}
                             <FavoriteButton
                               id={product.id}
                               name={name}
@@ -549,7 +580,7 @@ export function Inicio() {
                   <span className="photo-skeleton" />
                 </div>
               ))
-            : visible.map(({ product, farm }, photoIndex) => (
+            : visible.map(({ product, farm, bio }, photoIndex) => (
                 <ProductName
                   key={product.id}
                   {...product}
@@ -564,6 +595,7 @@ export function Inicio() {
                         farm.location,
                         product.category,
                         t(product.category),
+                        bio ? "bio ecologico ecologique organic ekologiko" : "",
                       ].join(" "),
                     );
                     if (terms.some((term) => !index.includes(term)))
@@ -606,6 +638,15 @@ export function Inicio() {
                             >
                               {name}
                             </Link>
+                            {bio && (
+                              <span
+                                className="home-bio-tag"
+                                aria-label={t("Ecológico")}
+                              >
+                                <Leaf size={10} aria-hidden="true" />
+                                <span>{t("Bio")}</span>
+                              </span>
+                            )}
                           </h3>
                           <Link
                             to={scoped("/productor") as "/productor"}
@@ -691,9 +732,11 @@ export function Inicio() {
         {!visible.length && !storageError && !loadingProducts ? (
           <div className="empty">
             <p>
-              {data.products.some((p) => p.active && p.catalogVisible !== false)
-                ? t("No hay productos que coincidan con tu búsqueda.")
-                : t("Todavía no hay productos publicados.")}
+              {bioOnly
+                ? t("No hay productos ecológicos que coincidan con tu búsqueda.")
+                : data.products.some((p) => p.active && p.catalogVisible !== false)
+                  ? t("No hay productos que coincidan con tu búsqueda.")
+                  : t("Todavía no hay productos publicados.")}
             </p>
             {!busy && (
               <>

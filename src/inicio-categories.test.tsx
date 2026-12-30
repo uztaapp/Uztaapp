@@ -123,3 +123,36 @@ test.each([
     );
   },
 );
+
+test("Inicio shows Bio badges only on organic products and filters both views with the Bio toggle", async () => {
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+  });
+  await router.load();
+  render(<RouterProvider router={router} />);
+
+  const totalListCards = (await screen.findAllByRole("article")).length;
+  const bioToggle = screen.getByRole("button", {
+    name: "Filtrar solo productos ecológicos / bio",
+  });
+  expect(bioToggle).toHaveAttribute("aria-pressed", "false");
+
+  const listBioTags = document.querySelectorAll(".home-result .home-bio-tag");
+  expect(listBioTags.length).toBeGreaterThan(0);
+
+  fireEvent.click(bioToggle);
+  expect(bioToggle).toHaveAttribute("aria-pressed", "true");
+  const filteredListCards = document.querySelectorAll(".home-result");
+  expect(filteredListCards.length).toBe(listBioTags.length);
+  expect(filteredListCards.length).toBeLessThan(totalListCards);
+
+  const switcher = within(
+    screen.getByRole("group", { name: "Vista de productos" }),
+  );
+  fireEvent.click(switcher.getByRole("button", { name: "Categorías" }));
+  const catCards = document.querySelectorAll(".home-cat-card");
+  const catBioBadges = document.querySelectorAll(".home-cat-card .home-cat-bio");
+  expect(catCards.length).toBeGreaterThan(0);
+  expect(catBioBadges.length).toBe(catCards.length);
+});

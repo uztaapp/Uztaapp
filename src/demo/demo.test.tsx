@@ -17,6 +17,7 @@ import {
 import { routeTree } from "../router";
 import { categories } from "../lib/local-model";
 import { DEMO_ENABLED_KEY, DEMO_STORAGE_KEY, setDemoEnabled } from "./demo-access";
+import { DEMO_PHOTO_BY_CATEGORY } from "./demo-assets";
 import { seedDemoSandbox } from "./demo-data";
 
 const verifyAdminMock = vi.fn<() => Promise<boolean>>();
@@ -77,6 +78,19 @@ test("demo dataset contains 12 Iparralde farms, 60 products across all 14 catego
   for (const review of seeded.reviews) {
     expect(review.id.startsWith("demo-rev-")).toBe(true);
     expect(uuidRe.test(review.id)).toBe(false);
+  }
+  for (const cat of categories) {
+    const src = DEMO_PHOTO_BY_CATEGORY[cat];
+    expect(src).toBeTruthy();
+    expect(src.startsWith("http")).toBe(false);
+    expect(src.includes("/brand/icons/")).toBe(false);
+  }
+  const zeroCropProducts = seeded.store.products.filter(
+    (p) => p.crop[2] <= 0 || p.crop[3] <= 0,
+  );
+  expect(zeroCropProducts.length).toBe(48);
+  for (const product of zeroCropProducts) {
+    expect(DEMO_PHOTO_BY_CATEGORY[product.category]).toBeTruthy();
   }
 });
 
@@ -210,6 +224,9 @@ test("Inicio category carousels and /demo/explorar category bar work cleanly wit
   expect(viewAllLinks[0].getAttribute("href")).toMatch(
     /^\/demo\/explorar\?categoria=/,
   );
+  // Missing demo products render bundled editorial photos instead of category icons.
+  expect(document.querySelectorAll(".home-cat-card .photo-demo-icon")).toHaveLength(0);
+  expect(document.querySelectorAll(".home-cat-card .photo-image").length).toBeGreaterThan(0);
 
   // Navigate to /demo/explorar (12 producers => opens in list view with category bar visible)
   await act(async () => {
@@ -302,4 +319,44 @@ test("basket mutation and Reiniciar demo work strictly inside sessionStorage", a
   ) as { store: { quantities: Record<string, number>; orders: unknown[] } };
   expect(afterReset.store.quantities).toEqual(initialQuantities);
   expect(afterReset.store.orders).toHaveLength(24);
+}, 15000);
+
+test("navigating from /demo back to /admin and /admin/reports always renders inside UZTA provider", async () => {
+  setDemoEnabled(true);
+  const router = createRouter({
+    routeTree,
+    history: createMemoryHistory({ initialEntries: ["/demo"] }),
+  });
+  await router.load();
+  render(<RouterProvider router={router} />);
+
+  const backLink = await screen.findByRole("link", {
+    name: "Volver a administración",
+  });
+  fireEvent.click(backLink);
+
+  expect(
+    await screen.findByRole(
+      "heading",
+      { name: "Acceso restringido" },
+      { timeout: 8000 },
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText("No se pudo mostrar esta pantalla"),
+  ).not.toBeInTheDocument();
+
+  await act(async () => {
+    await router.navigate({ href: "/admin/reports" });
+  });
+  expect(
+    await screen.findByRole(
+      "heading",
+      { name: "Acceso restringido" },
+      { timeout: 8000 },
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText("No se pudo mostrar esta pantalla"),
+  ).not.toBeInTheDocument();
 }, 15000);

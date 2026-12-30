@@ -269,6 +269,7 @@ const productRow = z.object({
   active: z.boolean(),
   featured: z.boolean().optional(),
   photo_path: z.string().nullable().optional(),
+  ecological: z.boolean().nullable().optional(),
 });
 const slotRow = z.object({
   opening_hours_generated: z.boolean().optional(),
@@ -529,6 +530,7 @@ export async function loadCloudData(
     crop: [0, 0, 0, 0],
     featured: p.featured ?? true,
     active: p.active && !!farms.find((f) => f.id === p.producer_id)?.active,
+    ...(p.ecological != null ? { ecological: p.ecological } : {}),
   }));
   data.favorites = [...new Set(favorites.map((f) => f.product_id))];
   data.orders = orders.map((o) => ({
@@ -866,6 +868,9 @@ export async function persistCloudCommand(
       active: p.active,
       featured: p.featured,
       ...(path !== undefined ? { photo_path: path } : {}),
+      ...(cloudConfig.productEcologicalReady && p.ecological !== undefined
+        ? { ecological: p.ecological }
+        : {}),
     };
     if (openingHours !== undefined) {
       check(

@@ -134,6 +134,20 @@ export function Photo({
     );
   if (width <= 0 || height <= 0) {
     if (demoAssets?.active) {
+      const photoSrc = demoAssets.photoForLabel?.(label);
+      if (photoSrc) {
+        return (
+          <span className={`photo uploaded-photo ${className}`}>
+            <img
+              src={photoSrc}
+              alt={label}
+              className="photo-image"
+              loading={priority ? "eager" : "lazy"}
+              decoding="async"
+            />
+          </span>
+        );
+      }
       const iconSrc = demoAssets.iconForLabel(label);
       if (iconSrc) {
         return (

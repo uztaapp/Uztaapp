@@ -306,7 +306,7 @@ export function Gestion({
                 : {}),
             active: nextActive,
             featured: form.get("featured") === "on",
-            ...(mode === "demo"
+            ...(mode === "demo" || cloudConfig.productEcologicalReady
               ? { ecological: form.get("ecological") === "yes" }
               : base.ecological !== undefined
                 ? { ecological: base.ecological }
@@ -959,7 +959,9 @@ export function Gestion({
                       <select
                         id={`product-bio-${edit.id}`}
                         name="ecological"
-                        disabled={mode !== "demo"}
+                        disabled={
+                          mode !== "demo" && !cloudConfig.productEcologicalReady
+                        }
                         value={
                           (edit.ecological ?? farm.ecological) ? "yes" : "no"
                         }
@@ -975,7 +977,7 @@ export function Gestion({
                       </select>
                     </div>
                     <p className="product-bio-banner-note">
-                      {mode !== "demo"
+                      {mode !== "demo" && !cloudConfig.productEcologicalReady
                         ? t(
                             "En modo nube el estado ecológico por producto aún no se guarda; de momento se muestra el de tu explotación.",
                           )

@@ -397,7 +397,8 @@ test.each([
   },
 );
 
-test("Añadir producto in cloud mode shows farm bio status honestly without overriding", async () => {
+test("Añadir producto in cloud mode lets producer override bio status when productEcologicalReady is true", async () => {
+  const run = vi.fn().mockResolvedValue(true);
   const data = seedStore();
   data.farms[0].ecological = true;
   data.producerAccess = { approved: true, admin: false, status: "approved" };
@@ -409,7 +410,7 @@ test("Añadir producto in cloud mode shows farm bio status honestly without over
           managedFarmId: "urki",
           mode: "cloud",
           busy: false,
-          run: vi.fn().mockResolvedValue(true),
+          run,
           show: vi.fn(),
         } as unknown as AppContextValue
       }
@@ -422,12 +423,33 @@ test("Añadir producto in cloud mode shows farm bio status honestly without over
     selector: "select",
   });
   expect(bioSelect).toHaveValue("yes");
-  expect(bioSelect).toBeDisabled();
+  expect(bioSelect).toBeEnabled();
   expect(
     screen.getByText(
-      "En modo nube el estado ecológico por producto aún no se guarda; de momento se muestra el de tu explotación.",
+      "Marcado automáticamente como ecológico según tu explotación.",
     ),
   ).toBeInTheDocument();
+
+  fireEvent.change(bioSelect, { target: { value: "no" } });
+  fireEvent.change(screen.getByLabelText("Nombre"), {
+    target: { value: "Tomates de invernadero" },
+  });
+  fireEvent.change(screen.getByLabelText("Precio (€)"), {
+    target: { value: "2.80" },
+  });
+  fireEvent.change(screen.getByLabelText("Existencias"), {
+    target: { value: "8" },
+  });
+  fireEvent.change(screen.getByLabelText("Disponibilidad"), {
+    target: { value: "available" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Publicar producto" }));
+
+  await waitFor(() => expect(run).toHaveBeenCalledOnce());
+  expect(run.mock.calls[0][0]).toMatchObject({
+    type: "product",
+    value: { name: "Tomates de invernadero", ecological: false },
+  });
 });
 
 test("cloud product save triggers non-blocking translation generation only when active text changes or on republish", async () => {

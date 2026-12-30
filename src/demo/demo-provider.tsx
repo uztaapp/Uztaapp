@@ -11,6 +11,7 @@ import {
 import type { ReviewComment, ReviewSummary } from "../lib/reviews";
 import { DEMO_STORAGE_KEY } from "./demo-access";
 import {
+  DEMO_PHOTO_BY_CATEGORY,
   DEMO_REFERENCE_CROPS,
   DemoAssetsContext,
   type DemoAssetsValue,
@@ -234,6 +235,13 @@ export function SandboxDemoProvider({ children }: { children: ReactNode }) {
 
   const assetsValue = useMemo<DemoAssetsValue>(() => {
     const productIconById = buildDemoIconMap(sandbox.store.products);
+    const photoByProductName = new Map<string, string>();
+    for (const product of sandbox.store.products) {
+      photoByProductName.set(
+        product.name.trim().toLowerCase(),
+        DEMO_PHOTO_BY_CATEGORY[product.category],
+      );
+    }
     const farmCoverCropById: Record<
       string,
       readonly [number, number, number, number]
@@ -246,8 +254,103 @@ export function SandboxDemoProvider({ children }: { children: ReactNode }) {
       farmCoverCropById[farm.id] = DEMO_REFERENCE_CROPS.cover;
       farmAvatarCropById[farm.id] = DEMO_REFERENCE_CROPS.avatar;
     }
+    const photoForLabel = (label: string): string | undefined => {
+      const normalized = label.trim().toLowerCase();
+      if (!normalized) return undefined;
+      const exact = photoByProductName.get(normalized);
+      if (exact) return exact;
+      if (/avatar|productor|explotaci[oó]n|tienda|caser[ií]o/.test(normalized)) {
+        return undefined;
+      }
+      if (
+        /mermelada|confiture|\bjam\b|compota|compote|caldo|bouillon|broth|salsa|sauce|crema de calabaza|velout[eé]|soup|encurtido|pickle/.test(
+          normalized,
+        )
+      ) {
+        return DEMO_PHOTO_BY_CATEGORY.Conservas;
+      }
+      if (
+        /bizcocho|g[aâ]teau|\bcake\b|vela|bougie|candle|nuez|nueces|noix|walnut|avellana|noisette|hazelnut|infusi[oó]n|infusion|\bth[eé]\b|\btea\b/.test(
+          normalized,
+        )
+      ) {
+        return DEMO_PHOTO_BY_CATEGORY.Otros;
+      }
+      if (/aceite|huile|\boil\b/.test(normalized)) {
+        return DEMO_PHOTO_BY_CATEGORY.Aceite;
+      }
+      if (/vino|\bvin\b|\bwine\b|sidra|cidre|cider/.test(normalized)) {
+        return DEMO_PHOTO_BY_CATEGORY.Vino;
+      }
+      if (/miel|honey|polen|pollen/.test(normalized)) {
+        return DEMO_PHOTO_BY_CATEGORY.Miel;
+      }
+      if (
+        /huevo|[oœ]uf|\begg/.test(normalized)
+      ) {
+        return DEMO_PHOTO_BY_CATEGORY.Huevos;
+      }
+      if (
+        /queso|fromage|cheese|yogur|yaourt|yogurt|cuajada|mantequilla|beurre|butter/.test(
+          normalized,
+        )
+      ) {
+        return DEMO_PHOTO_BY_CATEGORY.Lácteos;
+      }
+      if (
+        /\bpan\b|hogaza|pain|bread|bollo|brioche|espelta|centeno/.test(
+          normalized,
+        )
+      ) {
+        return DEMO_PHOTO_BY_CATEGORY.Pan;
+      }
+      if (
+        /pollo|poulet|chicken|pato|canard|duck|pechuga|ave|volaille|poultry/.test(
+          normalized,
+        )
+      ) {
+        return DEMO_PHOTO_BY_CATEGORY.Aves;
+      }
+      if (
+        /ternera|b[oœ]uf|beef|chuleta|c[oô]te|lomo|cerdo|porc|chorizo|carne|viande|meat/.test(
+          normalized,
+        )
+      ) {
+        return DEMO_PHOTO_BY_CATEGORY.Carne;
+      }
+      if (
+        /plant[oó]n|maceta|romero|romarin|rosemary|albahaca|basilic|basil|perejil|persil|parsley|cebollino/.test(
+          normalized,
+        )
+      ) {
+        return DEMO_PHOTO_BY_CATEGORY.Plantas;
+      }
+      if (
+        /flor|fleur|flower|ramo|bouquet|lavanda|lavande|lavender|girasol|tournesol|sunflower/.test(
+          normalized,
+        )
+      ) {
+        return DEMO_PHOTO_BY_CATEGORY.Flores;
+      }
+      if (
+        /manzana|pomme|apple|pera|poire|pear|kiwi|zumo|\bjus\b|juice|fruta|fruit/.test(
+          normalized,
+        )
+      ) {
+        return DEMO_PHOTO_BY_CATEGORY.Frutas;
+      }
+      if (
+        /tomate|zanahoria|carotte|carrot|lechuga|laitue|lettuce|patata|pomme de terre|potato|calabac[ií]n|courgette|zucchini|verdura|l[eé]gume|vegetable/.test(
+          normalized,
+        )
+      ) {
+        return DEMO_PHOTO_BY_CATEGORY.Verduras;
+      }
+      return undefined;
+    };
     return {
       active: true,
+      photoForLabel,
       productIconById,
       farmCoverCropById,
       farmAvatarCropById,

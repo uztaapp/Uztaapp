@@ -155,6 +155,18 @@ const dictionary: Record<string, readonly [string, string, string]> = {
     "Product view",
     "Produktuen ikuspegia",
   ],
+  Bio: ["Bio", "Bio", "Bio"],
+  "Solo bio": ["Bio uniquement", "Organic only", "Bio bakarrik"],
+  "Filtrar solo productos ecológicos / bio": [
+    "Filtrer uniquement les produits bio",
+    "Filter organic / bio products only",
+    "Produktu ekologiko / bioak bakarrik iragazi",
+  ],
+  "No hay productos ecológicos que coincidan con tu búsqueda.": [
+    "Aucun produit bio ne correspond à votre recherche.",
+    "No organic products match your search.",
+    "Ez dago zure bilaketarekin bat datorren produktu ekologikorik.",
+  ],
   "Mis favoritos": ["Mes favoris", "My favourites", "Nire gogokoak"],
   "Directamente del productor": [
     "Directement du producteur",

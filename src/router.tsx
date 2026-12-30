@@ -50,34 +50,42 @@ const destinations = [
   ["/cesta", "Cesta", ShoppingBag],
   ["/perfil", "Perfil", UserRound],
 ] as const;
-export function Shell() {
+function RootShell() {
+  return <Outlet />;
+}
+function UztaLayout() {
+  return (
+    <DemoProvider>
+      <ModeBanner />
+      <Outlet />
+    </DemoProvider>
+  );
+}
+function AdminLayout() {
   useLanguage();
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
-  const isDemoRoute = pathname === "/demo" || pathname.startsWith("/demo/");
-  if (isDemoRoute) {
-    return <Outlet />;
-  }
-  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
-  if (isAdminRoute) {
-    return (
-      <DemoProvider>
-        <ModeBanner />
-        <a className="skip" href="#contenido-admin">
-          {t("Saltar al contenido")}
-        </a>
-        <div id="contenido-admin">
-          <AppRecovery key={pathname}>
-            <Outlet />
-          </AppRecovery>
-        </div>
-      </DemoProvider>
-    );
-  }
   return (
-    <DemoProvider>
-      <ModeBanner />
+    <>
+      <a className="skip" href="#contenido-admin">
+        {t("Saltar al contenido")}
+      </a>
+      <div id="contenido-admin">
+        <AppRecovery key={pathname}>
+          <Outlet />
+        </AppRecovery>
+      </div>
+    </>
+  );
+}
+function AppLayout() {
+  useLanguage();
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  return (
+    <>
       <div className="app">
         <a className="skip" href="#contenido">
           {t("Saltar al contenido")}
@@ -92,8 +100,11 @@ export function Shell() {
         </NavigationOrigin>
       </div>
       <WelcomeGuide />
-    </DemoProvider>
+    </>
   );
+}
+export function Shell() {
+  return <RootShell />;
 }
 const loadingLabels: Record<string, string> = {
   "/": "Cargando productos…",
@@ -249,8 +260,23 @@ const root = createRootRoute({
   component: Shell,
   notFoundComponent: NotFound,
 });
-const home = createRoute({
+const uztaLayout = createRoute({
   getParentRoute: () => root,
+  id: "uzta-app",
+  component: UztaLayout,
+});
+const adminLayout = createRoute({
+  getParentRoute: () => uztaLayout,
+  id: "uzta-admin",
+  component: AdminLayout,
+});
+const appLayout = createRoute({
+  getParentRoute: () => uztaLayout,
+  id: "uzta-main",
+  component: AppLayout,
+});
+const home = createRoute({
+  getParentRoute: () => appLayout,
   path: "/",
   component: Inicio,
 });
@@ -261,7 +287,7 @@ function parseOptionalCategory(value: unknown): string | undefined {
     : undefined;
 }
 const explore = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => appLayout,
   path: "/explorar",
   validateSearch: (
     s: Record<string, unknown>,
@@ -272,7 +298,7 @@ const explore = createRoute({
   component: Explorar,
 });
 const producer = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => appLayout,
   path: "/productor",
   validateSearch: (
     s: Record<string, unknown>,
@@ -283,12 +309,12 @@ const producer = createRoute({
   component: Productor,
 });
 const basket = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => appLayout,
   path: "/cesta",
   component: Cesta,
 });
 const orders = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => appLayout,
   path: "/pedidos",
   validateSearch: (
     s: Record<string, unknown>,
@@ -299,7 +325,7 @@ const orders = createRoute({
   component: Pedidos,
 });
 const profile = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => appLayout,
   path: "/perfil",
   validateSearch: (s: Record<string, unknown>): { apartado?: string } => ({
     apartado: typeof s.apartado === "string" ? s.apartado : undefined,
@@ -307,19 +333,24 @@ const profile = createRoute({
   component: Perfil,
 });
 const privacy = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => appLayout,
   path: "/privacidad",
   component: Privacidad,
 });
 const terms = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => appLayout,
   path: "/condiciones",
   component: Condiciones,
 });
 const sell = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => appLayout,
   path: "/vender",
   component: Vender,
+});
+const notFoundRoute = createRoute({
+  getParentRoute: () => appLayout,
+  path: "$",
+  component: NotFound,
 });
 const LazyAdmin = lazy(() =>
   import("./pages/admin").then((mod) => ({ default: mod.Admin })),
@@ -343,7 +374,7 @@ function parseOptionalUuid(value: unknown): string | undefined {
   return typeof value === "string" && adminUuidRe.test(value) ? value : undefined;
 }
 const admin = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => adminLayout,
   path: "/admin",
   validateSearch: (
     s: Record<string, unknown>,
@@ -377,7 +408,7 @@ function AdminReportsRouteComponent() {
   );
 }
 const adminReports = createRoute({
-  getParentRoute: () => root,
+  getParentRoute: () => adminLayout,
   path: "/admin/reports",
   component: AdminReportsRouteComponent,
 });
@@ -454,11 +485,6 @@ const demoProfile = createRoute({
   component: Perfil,
 });
 export const routeTree = root.addChildren([
-  privacy,
-  terms,
-  sell,
-  admin,
-  adminReports,
   demoLayout.addChildren([
     demoHome,
     demoExplore,
@@ -467,12 +493,21 @@ export const routeTree = root.addChildren([
     demoOrders,
     demoProfile,
   ]),
-  home,
-  explore,
-  producer,
-  basket,
-  orders,
-  profile,
+  uztaLayout.addChildren([
+    adminLayout.addChildren([admin, adminReports]),
+    appLayout.addChildren([
+      privacy,
+      terms,
+      sell,
+      home,
+      explore,
+      producer,
+      basket,
+      orders,
+      profile,
+      notFoundRoute,
+    ]),
+  ]),
 ]);
 export const router = createRouter({ routeTree });
 declare module "@tanstack/react-router" {
