@@ -410,7 +410,7 @@ export function Inicio() {
 
       <section className="home-search" aria-labelledby="home-products-title">
         <div className="home-products-header">
-          <h2 id="home-products-title">{t("Busca en sus granjas")}</h2>
+          <h2 id="home-products-title">{t("Buscar")}</h2>
           <div
             className="home-view-switch"
             role="group"

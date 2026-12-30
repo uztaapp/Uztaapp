@@ -164,23 +164,26 @@
   border-radius: 4px;
 }
 .home-search {
-  margin-top: 16px;
+  margin-top: 14px;
 }
 .home-products-header {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: 8px;
   margin-bottom: 8px;
 }
 .home-products-header > h2 {
   margin: 0;
-  font: bold 21px/1.15 var(--redesign-serif);
+  font: bold clamp(19px, 5.2vw, 22px)/1.15 var(--redesign-serif);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .home-view-switch {
   display: inline-flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 2px;
   padding: 3px;
   border-radius: 12px;
@@ -210,6 +213,16 @@
 .home-view-switch > button:focus-visible {
   outline: 2px solid var(--home-green);
   outline-offset: 2px;
+}
+@media (max-width: 360px) {
+  .home-products-header > h2 {
+    font-size: 18px;
+  }
+  .home-view-switch > button {
+    gap: 4px;
+    padding: 5px 8px;
+    font-size: 11.5px;
+  }
 }
 .home-search-row {
   display: grid;
