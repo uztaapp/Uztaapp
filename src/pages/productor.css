@@ -520,3 +520,10 @@ body:has(.producer-product-sheet) {
     width: min(100%, 600px);
   }
 }
+
+@media (min-width: 1024px) {
+  .uzta-producer .producer-products {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+}

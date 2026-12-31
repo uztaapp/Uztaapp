@@ -1,5 +1,5 @@
 .app:has(.producer-dashboard) {
-  max-width: 1280px;
+  max-width: 100%;
   padding-bottom: calc(90px + env(safe-area-inset-bottom));
   padding-inline: 0;
   background: #faf9f5;

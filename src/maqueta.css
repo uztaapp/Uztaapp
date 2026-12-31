@@ -903,10 +903,23 @@ nav a.active .nav-icon > svg {
 
 @media (min-width: 700px) {
   :root {
-    --uzta-width: min(100%, 960px);
+    --uzta-width: 100%;
+  }
+  body {
+    background: var(--uzta-paper);
+  }
+  body:has(.uzta-orders),
+  body:has(.uzta-profile),
+  body:has(.producer-dashboard) {
+    background: #faf9f5;
   }
   .app {
+    max-width: 100%;
     padding-inline: 28px;
+    box-shadow: none;
+  }
+  .app:has(.uzta-explore) {
+    padding-inline: 0;
   }
   .app > nav.bottom-navigation {
     justify-content: center;
@@ -919,16 +932,11 @@ nav a.active .nav-icon > svg {
     font-size: 12px;
   }
   .local-strip {
+    max-width: 100%;
     padding-inline: 28px;
   }
   .notice {
     width: min(100%, 520px);
     max-width: 520px;
-  }
-}
-
-@media (min-width: 1120px) {
-  :root {
-    --uzta-width: min(100%, 1180px);
   }
 }
