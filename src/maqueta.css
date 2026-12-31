@@ -121,20 +121,25 @@
   --uzta-card: #fffdf8;
   --uzta-olive: var(--redesign-forest);
   --uzta-line: var(--redesign-border);
-  --uzta-width: 460px;
+  --uzta-width: 100%;
 }
 body {
-  background: #ece7dd;
+  background: var(--uzta-paper);
   color: #20251c;
   line-height: 1.4;
 }
+body:has(.uzta-orders),
+body:has(.uzta-profile),
+body:has(.producer-dashboard) {
+  background: #faf9f5;
+}
 .app {
   width: 100%;
-  max-width: var(--uzta-width);
+  max-width: 100%;
   min-height: 100dvh;
   padding: 0 18px;
   background: var(--uzta-paper);
-  box-shadow: 0 0 65px #343d2210;
+  box-shadow: none;
 }
 main {
   min-height: 100dvh;
@@ -902,21 +907,8 @@ nav a.active .nav-icon > svg {
 }
 
 @media (min-width: 700px) {
-  :root {
-    --uzta-width: 100%;
-  }
-  body {
-    background: var(--uzta-paper);
-  }
-  body:has(.uzta-orders),
-  body:has(.uzta-profile),
-  body:has(.producer-dashboard) {
-    background: #faf9f5;
-  }
   .app {
-    max-width: 100%;
     padding-inline: 28px;
-    box-shadow: none;
   }
   .app:has(.uzta-explore) {
     padding-inline: 0;
