@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { Inicio } from "./inicio";
@@ -344,3 +345,22 @@ test("Inicio shows available nearest products first with locality and never inve
   }
 });
 
+test("Inicio requests automatic location on open to keep nearby products updated", async () => {
+  const getCurrentPosition = vi.fn();
+  const prior = Object.getOwnPropertyDescriptor(navigator, "geolocation");
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: { getCurrentPosition },
+  });
+  try {
+    sessionStorage.clear();
+    localStorage.clear();
+    home("", true);
+    await waitFor(() => expect(getCurrentPosition).toHaveBeenCalledTimes(1));
+  } finally {
+    if (prior) Object.defineProperty(navigator, "geolocation", prior);
+    else Reflect.deleteProperty(navigator, "geolocation");
+    sessionStorage.clear();
+    localStorage.clear();
+  }
+});

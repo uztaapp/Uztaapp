@@ -346,8 +346,21 @@
   border: 0;
   box-shadow: none;
 }
+.uzta-basket .basket-summary > .checkout {
+  margin-top: 24px;
+}
+.basket-confirmation .basket-summary > .checkout {
+  margin-top: 0;
+}
+.basket-confirmation .basket-summary > .basket-load-feedback:not(:empty) ~ .checkout,
+.basket-confirmation .basket-summary > .pending-recovery ~ .checkout,
+.basket-confirmation .basket-summary > .basket-offline-note ~ .checkout,
+.basket-confirmation .basket-summary > [role="alert"] ~ .checkout {
+  margin-top: 16px;
+}
 .uzta-basket .checkout h2 {
   margin: 0 0 14px;
+  padding-top: 2px;
   color: #1b211c;
   font: 700 22px/1.18 var(--redesign-serif);
 }
