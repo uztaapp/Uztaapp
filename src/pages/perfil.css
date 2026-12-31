@@ -387,3 +387,12 @@
   color: #3f5549;
 }
 
+@media (min-width: 700px) {
+  .app:has(.uzta-profile) {
+    padding-inline: 28px;
+  }
+  .uzta-profile.profile-account {
+    max-width: 760px;
+  }
+}
+

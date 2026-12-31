@@ -722,3 +722,67 @@ body:has(.uzta-explore) .demo-sandbox-bar + .app .uzta-explore {
 .explore-top .route-load-feedback {
   pointer-events: auto;
 }
+
+@media (min-width: 768px) {
+  .explore-top {
+    left: 28px;
+    right: 28px;
+  }
+  .explore-sheet-heading,
+  .explore-sheet-results {
+    padding-inline: 28px;
+  }
+  .explore-layout--list .explore-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .explore-preview {
+    left: 28px;
+    right: auto;
+    width: min(calc(100% - 56px), 440px);
+  }
+}
+
+@media (min-width: 900px) {
+  .uzta-explore.explore-layout--map .explore-map-wrap {
+    right: 380px;
+    bottom: 0;
+  }
+  .uzta-explore.explore-layout--map .explore-top {
+    right: 396px;
+  }
+  .uzta-explore.explore-layout--map .explore-notice,
+  .uzta-explore.explore-layout--map .map-tile-error {
+    left: 28px;
+    right: 396px;
+  }
+  .uzta-explore.explore-layout--map .explore-sheet {
+    inset: 0 0 0 auto;
+    width: 380px;
+    height: 100%;
+    border-radius: 0;
+    border-left: 1px solid var(--redesign-border, #e4dacb);
+    padding-top: 12px;
+  }
+  .uzta-explore.explore-layout--map .explore-sheet::before {
+    display: none;
+  }
+  .uzta-explore.explore-layout--map .explore-sheet-heading,
+  .uzta-explore.explore-layout--map .explore-sheet-results {
+    padding-inline: 18px;
+  }
+  .uzta-explore.explore-layout--map .explore-preview {
+    bottom: 18px;
+    left: 28px;
+    right: auto;
+    max-height: 220px;
+    width: min(calc(100% - 436px), 440px);
+  }
+}
+
+@media (min-width: 1120px) {
+  .explore-layout--list .explore-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+}

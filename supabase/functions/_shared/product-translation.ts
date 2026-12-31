@@ -12,6 +12,8 @@ const allowedOrigins = new Set([
   "https://uzta.uzta-app.workers.dev",
   "https://uzta-nu.vercel.app",
   "http://127.0.0.1:5178",
+  "https://ais-dev-253y6hei44neagpq5slrjt-583135625048.europe-west1.run.app",
+  "https://ais-pre-253y6hei44neagpq5slrjt-583135625048.europe-west1.run.app",
 ]);
 const allowedHeaders =
   "content-type, apikey, authorization, x-client-info, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version";

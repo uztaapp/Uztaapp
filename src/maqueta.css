@@ -900,3 +900,35 @@ nav a.active .nav-icon > svg {
   border-radius: 50%;
   background: #a4b7a5;
 }
+
+@media (min-width: 700px) {
+  :root {
+    --uzta-width: min(100%, 960px);
+  }
+  .app {
+    padding-inline: 28px;
+  }
+  .app > nav.bottom-navigation {
+    justify-content: center;
+    gap: 12px;
+    padding-inline: 28px;
+  }
+  .app > nav.bottom-navigation a {
+    flex: 0 1 160px;
+    min-height: 56px;
+    font-size: 12px;
+  }
+  .local-strip {
+    padding-inline: 28px;
+  }
+  .notice {
+    width: min(100%, 520px);
+    max-width: 520px;
+  }
+}
+
+@media (min-width: 1120px) {
+  :root {
+    --uzta-width: min(100%, 1180px);
+  }
+}

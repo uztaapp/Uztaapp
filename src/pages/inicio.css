@@ -634,3 +634,52 @@
   font-size: 14px;
   font-weight: 700;
 }
+
+@media (min-width: 700px) {
+  .app:has(.uzta-home) {
+    padding-inline: 28px;
+  }
+  .uzta-home .home-zone .uzta-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    gap: 12px;
+    align-items: end;
+  }
+  .home-producer-grid {
+    grid-auto-columns: calc(31% - 6px);
+    gap: 12px;
+  }
+  .home-producer-image {
+    height: 92px;
+  }
+  .home-results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+  }
+  .home-cat-row {
+    grid-auto-columns: calc(31% - 8px);
+    gap: 12px;
+  }
+  .home-sell-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 20px 24px;
+  }
+  .home-sell-link {
+    flex-shrink: 0;
+    padding-inline: 18px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .home-producer-grid {
+    grid-auto-columns: calc(23% - 8px);
+    gap: 14px;
+  }
+  .home-cat-row {
+    grid-auto-columns: calc(23.5% - 10px);
+    gap: 14px;
+  }
+}

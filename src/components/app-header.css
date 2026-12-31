@@ -320,3 +320,35 @@ body:has(.uzta-explore) .local-strip + .app .uzta-explore {
     width: 32px;
   }
 }
+
+@media (min-width: 700px) {
+  .app {
+    --header-content-inset: 28px;
+    --header-edge: 28px;
+  }
+  .app:has(.uzta-home),
+  .app:has(
+    .markets-page,
+    .producer-dashboard,
+    .uzta-basket,
+    .uzta-profile,
+    .uzta-producer
+  ) {
+    --header-content-inset: 28px;
+  }
+  .app:has(.uzta-explore) {
+    --header-content-inset: 0px;
+  }
+  .app:has(.markets-page, .producer-dashboard, .uzta-basket, .uzta-profile) {
+    padding-inline: 28px;
+  }
+  .app:has(.producer-dashboard) {
+    padding-inline: 0;
+  }
+  .app-header {
+    padding-top: max(14px, env(safe-area-inset-top));
+  }
+  .app-header-right {
+    gap: 6px;
+  }
+}
